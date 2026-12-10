@@ -319,6 +319,9 @@ func show_page(key: String) -> void:
 	tray = key
 	for id in pages:
 		pages[id].visible = id == key
+	if pages.has(key):
+		# Topmost CanvasItem and Control: earlier toolbar siblings cannot cover modal buttons.
+		ui.move_child(pages[key],ui.get_child_count()-1)
 
 func show_cinematic(on: bool) -> void:
 	cinematic = on

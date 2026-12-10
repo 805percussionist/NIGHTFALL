@@ -71,8 +71,14 @@ static func draw_routes(canvas: Node2D, remaining: int) -> void:
 		for i in [1,3,5]:
 			var mid := route[0].lerp(route[2],float(i)/7.0)
 			canvas.draw_polyline(PackedVector2Array([mid-direction*5+side*6,mid+direction*4,mid-direction*5-side*6]),Color(tint,0.82),1.7,true)
-		var entry := route[1].lerp(route[2],0.48) if edge == 2 else route[0].lerp(route[1],0.05)
+		var entry := route[2]+Vector2(0,15) if edge == 2 else route[0].lerp(route[1],0.05)
 		canvas.draw_circle(entry,8.0,Color(tint,0.92),false,2.0,true)
 		var count := (remaining+(4-edge)%4)/4 if remaining > 0 else 0
 		var title: String = LABELS[edge] + ("  %d" % count if remaining >= 0 else " ENTRY")
-		canvas.draw_string(font,entry-direction*5.0+side*13.0,title,HORIZONTAL_ALIGNMENT_LEFT,-1,13,tint)
+		var position := entry-direction*5.0+side*13.0
+		if edge == 2:
+			# Callout is drawn near the gate, safely above the centered resource panel.
+			position = entry+Vector2(30,-19)
+			canvas.draw_line(entry+Vector2(8,0),position+Vector2(-7,-5),Color(tint,0.75),1.4,true)
+			canvas.draw_rect(Rect2(position-Vector2(5,13),Vector2(102,18)),Color("#16212b"))
+		canvas.draw_string(font,position,title,HORIZONTAL_ALIGNMENT_LEFT,-1,13,tint)

@@ -57,6 +57,8 @@ func run() -> void:
 	assert(game.turrets.slots.is_empty())
 	assert(game.apply_command("turrets"))
 	assert(game.get_node("HUD").tray == "turrets")
+	var live_hud = game.get_node("HUD")
+	assert(live_hud.pages.turrets.get_index() == live_hud.ui.get_child_count()-1)
 	assert(game.apply_command("tower_pad_2"))
 	var starting_cash: int = game.cash
 	assert(game.apply_command("tower_fit_1"))

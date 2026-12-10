@@ -17,5 +17,7 @@ Count only a unique implemented change with an acceptance check and a verified c
 | 009 | Aftershock feedback | Delayed second ring and a deeper cue. | Timing and audio checks. | This commit |
 | 010 | Frost feedback | Chill ribbon and ice shards. | Frame and caps tests. | This commit |
 | 011 | Cold Snap feedback | Distinct radius and wider icy ripple. | Area and sound cue checks. | This commit |
+| 012 | Turret menus above HUD | Placement and finish controls are no longer covered by toolbar siblings. | Verified top input order in tower test. | This commit |
+| 013 | South entrance callout | Keep the south label above the resource bar without moving the real path. | Lane and HUD checks passed. | This commit |
 
 Next results go here; update the count only after source verification. Do not pad the list to meet a number.
