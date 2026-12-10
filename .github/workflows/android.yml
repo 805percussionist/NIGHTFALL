@@ -1,0 +1,53 @@
+name: Android playtest
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Godot and templates
+        run: |
+          set -eux
+          base=https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable
+          curl -fL "$base/Godot_v4.5.1-stable_linux.x86_64.zip" -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo install /tmp/godot/Godot_v4.5.1-stable_linux.x86_64 /usr/local/bin/godot
+          curl -fL "$base/Godot_v4.5.1-stable_export_templates.tpz" -o /tmp/templates.zip
+          unzip -q /tmp/templates.zip -d /tmp/godot-templates
+          mkdir -p ~/.local/share/godot/export_templates
+          mv /tmp/godot-templates/templates ~/.local/share/godot/export_templates/4.5.1.stable
+          sdkmanager "platform-tools" "build-tools;35.0.1" "platforms;android-35"
+          mkdir -p ~/.config/godot ~/.android
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.5.tres
+          keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug"
+      - name: Validate and export
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /home/runner/.android/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          set -eux
+          grep -q '^run/main_scene=' project.godot
+          godot --headless --editor --import --path .
+          mkdir -p build
+          godot --headless --path . --export-debug Android build/NIGHTFALL.apk
+          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose build/NIGHTFALL.apk
+          "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging build/NIGHTFALL.apk
+          sha256sum build/NIGHTFALL.apk > build/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NIGHTFALL-Android
+          path: |
+            build/NIGHTFALL.apk
+            build/SHA256SUMS
+          if-no-files-found: error
