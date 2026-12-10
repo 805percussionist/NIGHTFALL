@@ -14,6 +14,9 @@ var on_title := true
 var has_save := false
 var stats = Report.new()
 var enemies: Array[Dictionary] = []
+const InfectedArt := preload("res://scripts/infected_art.gd")
+const MAX_INFECTED_FALLS := 14
+var infected_falls: Array[Dictionary] = []
 var cash := 160
 var health := 100.0
 var wall := 100.0
@@ -168,6 +171,7 @@ func reset_run(checkpoint: Dictionary) -> void:
 	on_title = false
 	paused = false
 	enemies.clear()
+	infected_falls.clear()
 	sparks.clear()
 	pending = 0
 	spent = 0
@@ -240,6 +244,7 @@ func _process(delta: float) -> void:
 			post = (post+1)%POSTS.size()
 			patrol_clock = 0.0
 	if waves.active: tick_combat(delta)
+	else: age_infected_falls(delta)
 	flash = maxf(0,flash-delta)
 	for i in range(sparks.size()-1,-1,-1):
 		sparks[i].left -= delta
@@ -248,7 +253,14 @@ func _process(delta: float) -> void:
 	refresh()
 	queue_redraw()
 
+func age_infected_falls(delta: float) -> void:
+	for i in range(infected_falls.size()-1,-1,-1):
+		infected_falls[i].age += delta
+		if infected_falls[i].age >= InfectedArt.FALL_TIME:
+			infected_falls.remove_at(i)
+
 func tick_combat(delta: float) -> void:
+	age_infected_falls(delta)
 	stats.elapsed += delta
 	tick_jobs(delta)
 	spawn_clock -= delta
@@ -261,13 +273,15 @@ func tick_combat(delta: float) -> void:
 		spawn_clock = (21.0 if pending%2 == 0 else 0.72) if waves.wave == 1 else maxf(0.75,2.7-waves.wave*0.03)
 		var origins := [Vector2(randf_range(350,610),80),Vector2(890,randf_range(230,465)),Vector2(randf_range(350,610),534),Vector2(70,randf_range(230,465))]
 		var toughness: float = (20.0+waves.wave*2.0)*(3.0 if kind == 2 else (0.7 if kind == 1 else 1.0))
-		enemies.append({"pos":origins[edge],"hp":toughness,"max":toughness,"kind":kind,"phase":randf()*TAU})
+		enemies.append(InfectedArt.create(origins[edge],toughness,kind,randf()*TAU))
 	for enemy in enemies:
 		var pos: Vector2 = enemy.pos
 		var bearing := Vector2((pos.x-HOME.x)/165.0,(pos.y-HOME.y)/104.0).normalized()
 		var target := HOME+bearing*Vector2(165,104) if wall > 0 else HOME
 		var kind: int = enemy.kind
-		if pos.distance_to(target) > (8 if wall > 0 else 48):
+		var moving := pos.distance_to(target) > (8 if wall > 0 else 48)
+		InfectedArt.animate(enemy,target-pos,moving,delta)
+		if moving:
 			enemy.pos = pos.move_toward(target,delta*(33+waves.wave)*(1.7 if kind == 1 else (0.65 if kind == 2 else 1.0)))
 		elif wall > 0:
 			wall = maxf(0,wall-delta*(10 if kind == 2 else 3))
@@ -290,15 +304,19 @@ func tick_combat(delta: float) -> void:
 		if survivor.distance_squared_to(enemies[i].pos) < survivor.distance_squared_to(enemies[nearest].pos): nearest = i
 	var power := damage + (8.0 if tiers[4] == 5 else 0.0)
 	shot_from = survivor - Vector2(0,13)
-	shot = enemies[nearest].pos - Vector2(0,7)
+	shot = enemies[nearest].pos - Vector2(0,27)
 	flash = 0.09
 	fire_clock = shot_interval
 	stats.damage_dealt += minf(power,enemies[nearest].hp)
 	enemies[nearest].hp -= power
+	InfectedArt.strike(enemies[nearest],Vector2(enemies[nearest].pos)-survivor)
 	for i in range(5):
 		if sparks.size() < 80:
 			sparks.append({"pos":shot,"left":0.18+randf()*0.2,"speed":Vector2.from_angle(randf()*TAU)*randf_range(18,80)})
 	if enemies[nearest].hp <= 0:
+		var falling: Dictionary = enemies[nearest]
+		infected_falls.append({"pos":falling.pos,"kind":falling.kind,"facing":falling.facing,"kick":falling.kick,"age":0.0})
+		if infected_falls.size() > MAX_INFECTED_FALLS: infected_falls.pop_front()
 		enemies.remove_at(nearest)
 		stats.kills += 1
 		waves.register_defeat()
@@ -352,14 +370,10 @@ func _draw() -> void:
 			var a := i*TAU/32.0
 			var p := HOME+Vector2(cos(a)*165,sin(a)*104)
 			draw_circle(p,3.9,Color("#a29476"))
+	for entry in infected_falls:
+		InfectedArt.draw_fall(self,entry)
 	for enemy in enemies:
-		var p: Vector2 = enemy.pos
-		var k: int = enemy.kind
-		var stride := sin(stats.elapsed*(18.0 if k==1 else 9.0)+enemy.phase)*3.0
-		var scale_unit := 1.45 if k==2 else (0.90 if k==1 else 1.0)
-		sprite_body(p,scale_unit,[Color("#72827a"),Color("#9e8b67"),Color("#9c6463")][k],stride,false)
-		draw_line(p+Vector2(-12,-36)*scale_unit,p+Vector2(12,-36)*scale_unit,Color("#283038"),2.5)
-		draw_line(p+Vector2(-12,-36)*scale_unit,p+Vector2(-12+24*enemy.hp/enemy.max,-36)*scale_unit,Color("#d97166"),2.5)
+		InfectedArt.draw_enemy(self,enemy)
 	sprite_body(survivor,1.17,Color("#b2906b"),sin(stats.elapsed*12.0)*3 if patrol_clock == 0 else 0,true)
 	if flash > 0:
 		draw_line(shot_from,shot,Color("#ffc980"),2.1)
