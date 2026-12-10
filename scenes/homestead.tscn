@@ -1,8 +1,10 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/homestead.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/homestead_camera.gd" id="2"]
 [ext_resource type="Script" path="res://scripts/wave_progression.gd" id="3"]
+
+[ext_resource type="Script" path="res://scripts/tactical_hud.gd" id="4"]
 
 [node name="Homestead" type="Node2D"]
 script = ExtResource("1")
@@ -14,6 +16,7 @@ script = ExtResource("2")
 script = ExtResource("3")
 
 [node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("4")
 
 [node name="Status" type="Label" parent="HUD"]
 offset_left = 20.0
