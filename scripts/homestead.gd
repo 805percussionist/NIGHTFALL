@@ -36,7 +36,7 @@ func _upgrade() -> void:
 		health = minf(100, health + 15)
 func _process(delta: float) -> void:
 	if health <= 0:
-		$HUD/Status.text = "Homestead lost"
+		$HUD.update_values(waves.wave, health, cash, level)
 		$HUD/Next.disabled = true
 		$HUD/Upgrade.disabled = true
 		return
@@ -75,6 +75,7 @@ func _process(delta: float) -> void:
 	_refresh()
 	queue_redraw()
 func _refresh() -> void:
+	$HUD.update_values(waves.wave, health, cash, level)
 	$HUD/Status.text = "Wave %d/50 | HP %d | Supplies %d | Defense %d" % [waves.wave,health,cash,level]
 	$HUD/Upgrade.disabled = cash < 50
 func _draw() -> void:
