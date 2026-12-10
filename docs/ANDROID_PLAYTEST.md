@@ -36,3 +36,10 @@ shafts. Voice one-shots are sampled unpredictably with pitch and time
 variation, not spammed per enemy. Credits: `assets/audio/CREDITS.md` and
 `assets/weather/KENNEY-LICENSE.txt`. Light shafts are a layered 2D effect, not
 3D volumetrics. Final render/device listening has not happened.
+
+Dawn starts when entering preparation or after beating a wave. Music is audible
+at 0s, the sunrise appears from about 4s, and the cue reaches its normal mix
+around 13s. Players can deploy immediately; the shelter alarm still takes over.
+The game ships with its existing original Lantern Day music. A debug build may
+load your own authorized Ogg Vorbis file at `user://licensed_dawn.ogg` at startup.
+The Suno Free audition is not bundled, downloaded or streamed by the game.

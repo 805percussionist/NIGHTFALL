@@ -305,7 +305,7 @@ func tick_combat(delta: float) -> void:
 
 func refresh() -> void:
 	var next: int = mini(50, waves.wave+1)
-	air.set_wave(waves.wave if waves.active else next,waves.active,stats.elapsed,visual_clock)
+	air.set_wave(waves.wave if waves.active else next,waves.active,stats.elapsed,visual_clock,sound.dawn_elapsed)
 	var threat := "%d infected remaining" % waves.remaining if waves.active else ("Thick-skin due" if next%10 == 0 else ("Walkers and runners" if next >= 5 else "Walkers expected"))
 	hud.sync({"wave":waves.wave if waves.active or waves.wave >= 50 else next,"upcoming":next,"phase":phase(),"threat":threat,"health":health,"wall":wall,"cash":cash,"damage":damage,"armor":armor,"post":post+1,"has_save":has_save,"notice":notice if notice_left > 0 else "","active":waves.active,"paused":paused,"over":health <= 0,"won":waves.wave >= 50 and not waves.active,"roof":camera.roof_visible,"tiers":tiers,"jobs":jobs,"report":last_report,"rate":shot_interval,"kills":stats.kills,"time":stats.elapsed,"weather":air.label_text(),"pending":pending,"live":enemies.size()})
 

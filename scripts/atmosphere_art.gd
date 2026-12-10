@@ -1,6 +1,7 @@
 extends RefCounted
 ## Native Godot 2D atmospheric depth: world-space textures and vertex-colored shafts.
 ## No framebuffer processing, expensive volumetric shader, flash-white, or RNG in the render loop.
+const Dawn := preload("res://scripts/dawn_timing.gd")
 const CLOUD = preload("res://assets/weather/smoke_01.png")
 const MIST = preload("res://assets/weather/smoke_05.png")
 const GLOW = preload("res://assets/weather/light_01.png")
@@ -27,8 +28,13 @@ func draw_sky(target: Node2D, air) -> void:
 	var dusk := sun_strength(air)
 	var n: float = air.night_amount
 	var time: float = air.elapsed
-	var skyline := (Color("#cf674f") if air.in_siege else Color("#91abb7")).lerp(Color("#32354d"),n)
-	var upper := (Color("#53304b") if air.in_siege else Color("#466b85")).lerp(Color("#1c223d"),n)
+	var dawn_seconds: float = air.dawn_elapsed
+	var morning_light := Dawn.light(dawn_seconds)
+	var skyline := Color("#563b52").lerp(Color("#91abb7"),morning_light)
+	var upper := Color("#29344d").lerp(Color("#466b85"),morning_light)
+	if air.in_siege:
+		skyline = Color("#cf674f").lerp(Color("#32354d"),n)
+		upper = Color("#53304b").lerp(Color("#1c223d"),n)
 	target.draw_polygon(PackedVector2Array([Vector2(-1400,-620),Vector2(2300,-620),Vector2(2300,163),Vector2(-1400,163)]),PackedColorArray([upper,upper,skyline,skyline]))
 	for i in range(7):
 		var x := fposmod(float(i)*268+time*(5.0+float(i%3)) ,1830.0)-350.0
@@ -40,6 +46,15 @@ func draw_sky(target: Node2D, air) -> void:
 		var core := SUN + Vector2(0,18*n)
 		soft(target,GLOW,core,Vector2(215,127),Color(1.0,0.53,0.27,dusk*0.68))
 		target.draw_circle(core,16.0,Color(1.0,0.80,0.53,dusk*0.95),true,-1,true)
+	if not air.in_siege:
+		var lift := Dawn.rise(dawn_seconds)
+		var dawn_origin := Vector2(643.0,lerpf(186.0,91.0,lift))
+		soft(target,GLOW,dawn_origin,Vector2(260,128),Color(1.0,0.57,0.31,0.20+0.43*morning_light))
+		if Dawn.disc_visible(dawn_seconds):
+			# Over the highest local ridge; its geometry still occludes the lower part of the disc.
+			dawn_origin.y = lerpf(145.0,91.0,lift)
+			var opacity := smoothstep(Dawn.SUN_APPEARS,Dawn.SUN_APPEARS+2.0,dawn_seconds)
+			target.draw_circle(dawn_origin,15.0,Color(1.0,0.83,0.53,opacity),true,-1,true)
 	if n > 0.42:
 		for i in range(27):
 			var x := float(11+(i*97)%952)

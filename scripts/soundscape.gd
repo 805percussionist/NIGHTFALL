@@ -2,6 +2,9 @@ extends Node
 # Day, sunset and night are mixed as separate layers. No external services at runtime.
 const FOLDER := "res://assets/audio/"
 const SILENT := -80.0
+const Dawn := preload("res://scripts/dawn_timing.gd")
+const LOCAL_DAWN := "user://licensed_dawn.ogg"
+var dawn_elapsed := Dawn.FULL_DAY
 var day: AudioStreamPlayer
 var birds: AudioStreamPlayer
 var fog: AudioStreamPlayer
@@ -22,6 +25,11 @@ var creature_count := 0
 func _ready() -> void:
 	rng.randomize()
 	day = make_player("lantern_day", true)
+	if OS.is_debug_build() and FileAccess.file_exists(LOCAL_DAWN):
+		var licensed_cue := AudioStreamOggVorbis.load_from_file(LOCAL_DAWN)
+		if licensed_cue != null:
+			licensed_cue.loop = true
+			day.stream = licensed_cue
 	birds = make_player("", false)
 	fog = make_player("fog_bed", true)
 	alarm = make_player("shelter_alarm", false)
@@ -47,7 +55,7 @@ func make_player(key: String, loop: bool) -> AudioStreamPlayer:
 	return out
 
 func next_bird() -> void:
-	if night or suspended or muted or bird_order.is_empty(): return
+	if night or suspended or muted or not Dawn.disc_visible(dawn_elapsed) or bird_order.is_empty(): return
 	var index := (bird_cursor+1)%bird_order.size()
 	bird_cursor = index
 	birds.stream = bird_order[index]
@@ -65,9 +73,12 @@ func start_day() -> void:
 	creature.stream_paused = false
 	alarm.stop()
 	creature.stop()
+	dawn_elapsed = 0.0
+	birds.stop()
+	birds.volume_db = SILENT
 	if not muted:
-		if not day.playing: day.play()
-		if not birds.playing: next_bird()
+		day.volume_db = Dawn.cue_db(dawn_elapsed)
+		day.play()
 
 func start_siege() -> void:
 	night = true
@@ -92,12 +103,16 @@ func silence() -> void:
 	suspended = false
 
 func update_mix(delta: float, darkness: float, crowd: int) -> void:
-	if suspended or muted: return
+	if suspended: return
 	if not night:
-		day.volume_db = move_toward(day.volume_db,-7.0,delta*65.0)
+		dawn_elapsed = minf(Dawn.FULL_DAY,dawn_elapsed+delta)
+		if muted: return
+		day.volume_db = Dawn.cue_db(dawn_elapsed)
+		if not birds.playing: next_bird()
 		fog.volume_db = move_toward(fog.volume_db,SILENT,delta*20.0)
 		if fog.volume_db <= SILENT and fog.playing: fog.stop()
 		return
+	if muted: return
 	day.volume_db = move_toward(day.volume_db,SILENT,delta*(32+20*darkness))
 	if day.volume_db <= SILENT and day.playing: day.stop()
 	fog.volume_db = move_toward(fog.volume_db,lerpf(-28.0,-11.0,darkness),delta*29.0)

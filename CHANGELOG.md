@@ -6,6 +6,8 @@
 - This pass: added actual bird field recordings for daylight only, a shelter alarm at each deploy, original music and fog beds, four randomized groans and two screech variants. The first fight spans the longer sunset with new infected actually entering in groups, not an extra wait screen.
 - This pass: native 2D sunset shafts, clouds, layered fog, warm lantern pools, weather rain and ripples, windblown debris, embers, and low-intensity storm pulses. CC0 Kenney masks and audio attributions are bundled. No Suno Free-plan audio in game.
 
+- Added an audio-led dawn: release-safe Lantern Day starts quietly before the sunrise appears, then swells to its normal mix; birds join only from sunrise. Exact recording audition stays local and requires authorization.
+
 ### Backlog
 - **Approved / open:** Final directional infected sprite art and animation (assets need rights and hardware verification); commercial-eligible finished release music; on-device visual/audio mix and touch QA; full campaign pacing/balance; successful signed playtest export.
 - **Hold:** No APK until the approved backlog is reconciled and the build hold is lifted.
