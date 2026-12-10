@@ -1,17 +1,18 @@
 extends RefCounted
 ## Emplacements are protected world fixtures: no HP, no damage or threat hook.
 const Lanes := preload("res://scripts/tower_lanes.gd")
+const Prism := preload("res://scripts/prism_sweep.gd")
 const MAX_TIER := 3
-const NAMES := ["Repeater","Mortar","Frost"]
-const COLORS := [Color("#f6c382"),Color("#ed8f6f"),Color("#8ee2e7")]
-const PRICES := [45,75,60]
-const RANGE := [162.0,185.0,142.0]
-const DAMAGE := [12.0,22.0,5.0]
-const COOLDOWN := [0.68,1.56,0.91]
-const DESCRIPTIONS := ["Fast single-target shots","Slow blasts damage nearby infected","Chills infected, reducing movement"]
+const NAMES := ["Repeater","Mortar","Frost","Prism"]
+const COLORS := [Color("#f6c382"),Color("#ed8f6f"),Color("#8ee2e7"),Prism.COLOR]
+const PRICES := [45,75,60,90]
+const RANGE := [162.0,185.0,142.0,170.0]
+const DAMAGE := [12.0,22.0,5.0,0.0]
+const COOLDOWN := [0.68,1.56,0.91,0.0]
+const DESCRIPTIONS := ["Fast single-target shots","Slow blasts damage nearby infected","Chills infected, reducing movement","Charges then sweeps a beam"]
 
-const CAP_NAMES := ["Twin Spark","Aftershock","Cold Snap"]
-const CAP_DETAILS := ["Every third shot arcs to a nearby infected","A wider shockwave catches the edges of a pack","Chill ripples to a nearby cluster"]
+const CAP_NAMES := ["Twin Spark","Aftershock","Cold Snap","Spectrum Bloom"]
+const CAP_DETAILS := ["Every third shot arcs to a nearby infected","A wider shockwave catches the edges of a pack","Chill ripples to a nearby cluster","The beam blooms wider near the sweep’s end"]
 const FINISH_NAMES := ["Factory","Lantern Lacquer","Moonlit Enamel"]
 const FINISH_PRICE := [0,18,24]
 const FINISH_COLORS := [Color.WHITE,Color("#ffc080"),Color("#bcb4ff")]
@@ -21,6 +22,7 @@ const FINISH_DETAILS := ["Original colors","Warm amber rails and lacquer","Moon-
 var slots: Dictionary = {}
 var owned_finishes: Dictionary = {0:true}
 var upgrade_fx: Array[Dictionary] = []
+var crossing_fx: Array[Dictionary] = []
 var feedback := preload("res://scripts/tower_feedback.gd").new()
 var stage_fx: Array[Dictionary]:
 	get: return feedback.active
@@ -30,6 +32,7 @@ func restore(snapshot: Variant, ownership: Variant = null) -> void:
 	slots.clear()
 	feedback.active.clear()
 	upgrade_fx.clear()
+	crossing_fx.clear()
 	owned_finishes = {0:true}
 	if ownership is Array:
 		for item in ownership:
@@ -70,6 +73,9 @@ func pulse_upgrade(id: int) -> void:
 
 func tick_preparation_effects(delta: float) -> void:
 	feedback.tick(delta)
+	for i in range(crossing_fx.size()-1,-1,-1):
+		crossing_fx[i].left -= delta
+		if crossing_fx[i].left <= 0.0: crossing_fx.remove_at(i)
 	for i in range(upgrade_fx.size()-1,-1,-1):
 		upgrade_fx[i].left -= delta
 		if upgrade_fx[i].left <= 0: upgrade_fx.remove_at(i)
@@ -97,6 +103,9 @@ func reset_fire() -> void:
 	for id in slots:
 		slots[id].cooldown = 0.0
 		slots[id].shots = 0
+		Prism.reset(slots[id])
+		slots[id].resonant_shot = -1
+	crossing_fx.clear()
 	feedback.active.clear()
 
 func tick(delta: float, enemies: Array[Dictionary], damage_enemy: Callable) -> void:
@@ -104,11 +113,15 @@ func tick(delta: float, enemies: Array[Dictionary], damage_enemy: Callable) -> v
 		if not slots.has(id): continue
 		var slot: Dictionary = slots[id]
 		slot.cooldown = maxf(0.0,float(slot.cooldown)-delta)
-		if slot.cooldown > 0.0: continue
 		var kind: int = slot.type
 		var rank: int = slot.tier
 		var origin := Lanes.pad_position(id)
-		var range_px: float = RANGE[kind]+float(rank-1)*13.0
+		if kind == Prism.KIND and not slot.get("prism",{}).is_empty():
+			Prism.tick(slot,origin,delta,enemies,damage_enemy,on_shot)
+			if enemies.is_empty(): return
+			continue
+		if slot.cooldown > 0.0: continue
+		var range_px := firing_range(kind,rank)
 		var target: Dictionary = {}
 		var best := -1.0
 		for enemy in enemies:
@@ -121,6 +134,9 @@ func tick(delta: float, enemies: Array[Dictionary], damage_enemy: Callable) -> v
 			target = enemy
 		if target.is_empty(): continue
 		var hit: Vector2 = target.pos
+		if kind == Prism.KIND:
+			Prism.begin(slot,origin,hit)
+			continue
 		var shot_power: float = DAMAGE[kind]*(1.0+float(rank-1)*0.36)
 		slot.cooldown = COOLDOWN[kind]*(1.0-float(rank-1)*0.11)
 		slot.shots = int(slot.shots)+1
@@ -150,6 +166,48 @@ func tick(delta: float, enemies: Array[Dictionary], damage_enemy: Callable) -> v
 			damage_enemy.call(enemy,shot_power if is_same(enemy,target) else shot_power*falloff,origin)
 		if enemies.is_empty(): return
 
+	_prism_crossings(enemies,damage_enemy)
+
+func _prism_crossings(enemies: Array[Dictionary], damage_enemy: Callable) -> void:
+	for first in range(Lanes.PAD_COUNT-1):
+		if not _can_resonate(first): continue
+		var one: Dictionary = slots[first]
+		var a := Lanes.pad_position(first)
+		var profile_a := int(one.tier)-1
+		var ray_a := Prism.cast_ray(one.prism,profile_a)
+		var end_a := a+ray_a*float(Prism.REACH[profile_a])
+		for second in range(first+1,Lanes.PAD_COUNT):
+			if not _can_resonate(second): continue
+			var two: Dictionary = slots[second]
+			var b := Lanes.pad_position(second)
+			var profile_b := int(two.tier)-1
+			var ray_b := Prism.cast_ray(two.prism,profile_b)
+			# Near-parallel overlaps do not count as a clear intersection.
+			if absf(ray_a.cross(ray_b)) < 0.18: continue
+			var crossing_point: Variant = Geometry2D.segment_intersects_segment(a,end_a,b,b+ray_b*float(Prism.REACH[profile_b]))
+			if not crossing_point is Vector2: continue
+			var center: Vector2 = crossing_point
+			if minf(center.distance_to(a),center.distance_to(b)) < 20.0: continue
+			var caught: Array[Dictionary] = []
+			for foe in enemies:
+				if foe.hp <= 0.0 or center.distance_squared_to(foe.pos) > 30.0*30.0: continue
+				caught.append(foe)
+				if caught.size() >= 4: break
+			one.resonant_shot = int(one.shots)
+			two.resonant_shot = int(two.shots)
+			crossing_fx.append({"at":center,"a":a,"b":b,"left":0.43})
+			for foe in caught: damage_enemy.call(foe,11.0,center)
+			break
+
+func _can_resonate(id: int) -> bool:
+	var slot: Dictionary = slots.get(id,{})
+	if slot.is_empty() or int(slot.type) != Prism.KIND or int(slot.tier) < 2: return false
+	var state: Dictionary = slot.get("prism",{})
+	return not state.is_empty() and int(state.phase) == 1 and int(slot.get("resonant_shot",-1)) != int(slot.shots)
+
+func firing_range(kind: int, rank: int) -> float:
+	return Prism.REACH[rank-1] if kind == Prism.KIND else RANGE[kind]+float(rank-1)*13.0
+
 func _closest_other(enemies: Array[Dictionary], primary: Dictionary, range_px: float) -> Dictionary:
 	var near := range_px*range_px
 	var at: Vector2 = primary.pos
@@ -177,7 +235,7 @@ func draw_mounts(canvas: Node2D, selected: int, placement_mode: bool, mesh_is_vi
 			canvas.draw_circle(at,15.0,Color("#202a31"),true)
 		canvas.draw_arc(at,14.0,0,TAU,20,color,1.65 if active or selected_here else 1.0,true)
 		if selected_here:
-			var range_effect: float = RANGE[slots[id].type]+(int(slots[id].tier)-1)*13.0 if active else RANGE[0]
+			var range_effect: float = firing_range(int(slots[id].type),int(slots[id].tier)) if active else RANGE[0]
 			canvas.draw_arc(at,range_effect,0,TAU,55,Color(color,0.38),1.0,true)
 		if active:
 			if not mesh_is_visible:
@@ -189,6 +247,16 @@ func draw_mounts(canvas: Node2D, selected: int, placement_mode: bool, mesh_is_vi
 			canvas.draw_line(at-Vector2(4,0),at+Vector2(4,0),color,1.1,true)
 			canvas.draw_line(at-Vector2(0,4),at+Vector2(0,4),color,1.1,true)
 		canvas.draw_string(font,at+Vector2(-7.0,28.0),Lanes.PAD_TAGS[id],HORIZONTAL_ALIGNMENT_LEFT,-1,11,color)
+		if active and int(slots[id].type) == Prism.KIND: Prism.draw(canvas,at,slots[id])
+	for link in crossing_fx:
+		var center: Vector2 = link.at
+		var elapsed := 1.0-clampf(float(link.left)/0.43,0.0,1.0)
+		var tint := Color(0.8,0.9,1.0,(1.0-elapsed)*0.82)
+		for node in [link.a,link.b]:
+			canvas.draw_line(node,center,tint,1.85,true)
+		canvas.draw_arc(center,7.0+20.0*elapsed,0,TAU,24,tint,2.2,true)
+		canvas.draw_line(center+Vector2(-8.0,0),center+Vector2(8.0,0),tint,1.7,true)
+		canvas.draw_line(center+Vector2(0,-8.0),center+Vector2(0,8.0),tint,1.7,true)
 	for cue in upgrade_fx:
 		var id: int = cue.pad
 		if not slots.has(id): continue

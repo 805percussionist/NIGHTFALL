@@ -211,11 +211,13 @@ func _build_turret_console() -> void:
 		var control := button(Rect2(18.0+float(id)*69.0,82,64,43),TowerLanes.PAD_TAGS[id],"tower_pad_%d" % id,page_root)
 		control.toggle_mode = true
 		tower_pad_buttons.append(control)
+	var hints := ["Rapid direct hit","Pack splash","Slow field","Charging sweep"]
 	for kind in range(Defenses.NAMES.size()):
-		var row := slab(Rect2(17,134+kind*44,556,42),page_root)
-		label(Rect2(14,1,220,20),Defenses.NAMES[kind],16,Defenses.COLORS[kind],row)
-		label(Rect2(14,21,375,17),Defenses.DESCRIPTIONS[kind],12,SOFT,row)
-		button(Rect2(401,0,155,42),"%d CR" % Defenses.PRICES[kind],"tower_fit_%d" % kind,row)
+		var row := slab(Rect2(17+(kind%2)*281,134+floori(float(kind)/2.0)*65,275,58),page_root)
+		label(Rect2(12,8,142,20),Defenses.NAMES[kind],16,Defenses.COLORS[kind],row)
+		label(Rect2(12,32,140,16),hints[kind],12,SOFT,row)
+		var purchase := button(Rect2(176,7,93,44),"%d CR" % Defenses.PRICES[kind],"tower_fit_%d" % kind,row)
+		purchase.tooltip_text = Defenses.DESCRIPTIONS[kind]
 	button(Rect2(17,277,200,40),"Upgrade turret","turret_upgrade",page_root)
 	button(Rect2(228,277,140,40),"Finishes","tower_finishes",page_root)
 	tower_cap = label(Rect2(382,277,173,21),"",12,GOLD,page_root)

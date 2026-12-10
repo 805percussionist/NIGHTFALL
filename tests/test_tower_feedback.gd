@@ -25,8 +25,8 @@ func run() -> void:
 	if not require(fx.active.is_empty(),"FX must age out in prep too"): return
 	var audio := Cue.new()
 	root.add_child(audio)
-	if not require(audio.base_cues.size() == 3 and audio.cap_cues.size() == 3,"Six synthesis streams"): return
-	for i in range(3):
+	if not require(audio.base_cues.size() == 4 and audio.cap_cues.size() == 4,"Eight synthesis streams"): return
+	for i in range(4):
 		if not require(not audio.base_cues[i].data.is_empty() and audio.base_cues[i].data != audio.cap_cues[i].data,"Each capstone voice differs"): return
 	if not require(not audio.cue(0,false,false) and audio.cue(0,false,true) and not audio.cue(1,true,true),"Respect mute and global gate"): return
 	audio.regular.stop()
@@ -34,6 +34,9 @@ func run() -> void:
 	if not require(not audio.cue(0,false,true) and audio.cue(1,true,true),"Type cooldown and accent channel"): return
 	audio.silence()
 	if not require(not audio.accent.playing and not audio.regular.playing,"Silencing both channels"): return
+	audio.regular.stream = null
+	audio.accent.stream = null
+	await create_timer(0.12).timeout
 	audio.queue_free()
-	print("Tower feedback passed: burst budget, expiry, six original voices, mute, and rate limits.")
+	print("Tower feedback passed: burst budget, expiry, eight original voices, mute, and rate limits.")
 	quit()

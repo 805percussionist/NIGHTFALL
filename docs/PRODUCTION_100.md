@@ -20,4 +20,7 @@ Count only a unique implemented change with an acceptance check and a verified c
 | 012 | Turret menus above HUD | Placement and finish controls are no longer covered by toolbar siblings. | Verified top input order in tower test. | This commit |
 | 013 | South entrance callout | Keep the south label above the resource bar without moving the real path. | Lane and HUD checks passed. | This commit |
 
+| 014 | Prism turret | Charge and sweep more widely and quickly as the tower ranks up; Tier III opens a wide finale. | Sweep geometry, preview, shop, save, and lane regressions passed. | This commit |
+| 015 | Spectrum Crossing | Tier II+ Prisms burst at the physical beam intersection once per sweep. | Intersection, nearby foe, and repeat suppression checked. | This commit |
+
 Next results go here; update the count only after source verification. Do not pad the list to meet a number.
