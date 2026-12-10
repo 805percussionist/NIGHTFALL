@@ -23,4 +23,6 @@ Count only a unique implemented change with an acceptance check and a verified c
 | 014 | Prism turret | Charge and sweep more widely and quickly as the tower ranks up; Tier III opens a wide finale. | Sweep geometry, preview, shop, save, and lane regressions passed. | This commit |
 | 015 | Spectrum Crossing | Tier II+ Prisms burst at the physical beam intersection once per sweep. | Intersection, nearby foe, and repeat suppression checked. | This commit |
 
+| 016 | Field-event sound pack | Ten volume-balanced cues for repairs, placements, ranks, arrivals, Prism crossings, shield contact, eliminations and losses. | All ten files and real event bindings; mute, cooldown and two-voice priority tested. | This commit |
+
 Next results go here; update the count only after source verification. Do not pad the list to meet a number.

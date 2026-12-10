@@ -27,6 +27,7 @@ var feedback := preload("res://scripts/tower_feedback.gd").new()
 var stage_fx: Array[Dictionary]:
 	get: return feedback.active
 var on_shot: Callable
+var on_crossing: Callable
 
 func restore(snapshot: Variant, ownership: Variant = null) -> void:
 	slots.clear()
@@ -196,6 +197,7 @@ func _prism_crossings(enemies: Array[Dictionary], damage_enemy: Callable) -> voi
 			one.resonant_shot = int(one.shots)
 			two.resonant_shot = int(two.shots)
 			crossing_fx.append({"at":center,"a":a,"b":b,"left":0.43})
+			if on_crossing.is_valid(): on_crossing.call()
 			for foe in caught: damage_enemy.call(foe,11.0,center)
 			break
 

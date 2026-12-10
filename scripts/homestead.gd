@@ -11,6 +11,8 @@ const HOME := Vector2(480,350)
 const TowerLanes := preload("res://scripts/tower_lanes.gd")
 const Defenses := preload("res://scripts/tower_defenses.gd")
 var turrets := Defenses.new()
+var event_audio := preload("res://scripts/field_event_audio.gd").new()
+var shield_engaged := false
 var tower_audio := preload("res://scripts/tower_audio.gd").new()
 var turret_skins := preload("res://scripts/tower_skins.gd").new()
 var turret_selected := 0
@@ -58,6 +60,8 @@ var combat_effects := CombatEffects.new()
 func _ready() -> void:
 	add_child(sound)
 	add_child(tower_audio)
+	add_child(event_audio)
+	turrets.on_crossing = func(): _field_sound("snaploop")
 	turrets.on_shot = func(kind: int, cap: bool): tower_audio.cue(kind,cap,not sound.muted and not sound.suspended)
 	add_child(compound_meshes)
 	compound_meshes.populate_village(world_art.far_homes)
@@ -104,6 +108,7 @@ func apply_command(action: String) -> bool:
 			hud.show_cinematic(false)
 			sound.silence()
 			tower_audio.silence()
+			event_audio.silence()
 			hud.show_page("title")
 		"primary", "deploy":
 			if waves.active and action == "primary":
@@ -113,7 +118,9 @@ func apply_command(action: String) -> bool:
 			if not waves.active or health <= 0: return false
 			paused = not paused
 			sound.set_suspended(paused)
-			if paused: tower_audio.silence()
+			if paused:
+				tower_audio.silence()
+				event_audio.silence()
 			hud.show_page("pause" if paused else "")
 		"heal":
 			if health >= 100 or not buy(15): return false
@@ -123,6 +130,7 @@ func apply_command(action: String) -> bool:
 			if wall >= 100 or not buy(20): return false
 			wall = minf(100,wall+40)
 			say("Perimeter repaired · +40 maximum")
+			_field_sound("recharge")
 		"patrol":
 			if paused or health <= 0: return false
 			post = (post+1)%POSTS.size()
@@ -141,6 +149,7 @@ func apply_command(action: String) -> bool:
 			var price := turrets.upgrade_price(turret_selected)
 			if price < 0 or not buy(price): return false
 			turrets.upgrade(turret_selected)
+			_field_sound("powerup")
 			var fitting: Dictionary = turrets.slots[turret_selected]
 			say("%s — %s unlocked" % [TowerLanes.PAD_TAGS[turret_selected],Defenses.CAP_NAMES[fitting.type]] if fitting.tier == Defenses.MAX_TIER else "%s turret upgraded" % TowerLanes.PAD_TAGS[turret_selected])
 			save_checkpoint()
@@ -196,6 +205,7 @@ func apply_command(action: String) -> bool:
 				var price := turrets.build_price(kind)
 				if price < 0 or not buy(price): return false
 				turrets.place(turret_selected,kind)
+				_field_sound("teleport")
 				say("%s now has a %s turret" % [TowerLanes.PAD_TAGS[turret_selected],Defenses.NAMES[kind]])
 				save_checkpoint()
 				refresh()
@@ -232,6 +242,7 @@ func reset_run(checkpoint: Dictionary) -> void:
 	infected_falls.clear()
 	combat_effects.active.clear()
 	tower_audio.silence()
+	event_audio.silence()
 	pending = 0
 	spent = 0
 	stats.reset()
@@ -259,6 +270,7 @@ func _start(_number: int, count: int) -> void:
 	spawn_clock = 0.0
 	fire_clock = 0.0
 	turrets.reset_fire()
+	shield_engaged = false
 	sound.start_siege()
 	notice = "SHELTER ALARM  /  INCOMING HORDE"
 	notice_left = 5.0
@@ -302,6 +314,8 @@ func _process(delta: float) -> void:
 	visual_clock += delta
 	turrets.tick_preparation_effects(delta)
 	tower_audio.tick(delta)
+	if sound.muted: event_audio.silence()
+	else: event_audio.tick(delta)
 	sound.update_mix(delta,air.night_amount,enemies.size()+pending)
 	notice_left = maxf(0,notice_left-delta)
 	var location: Vector2 = POSTS[post]
@@ -338,6 +352,7 @@ func tick_combat(delta: float) -> void:
 		var enemy := InfectedArt.create(TowerLanes.path(edge)[0],toughness,kind,randf()*TAU)
 		TowerLanes.begin(enemy,edge)
 		enemies.append(enemy)
+		if kind == 1: _field_sound("turbo")
 	for enemy in enemies:
 		var kind: int = enemy.kind
 		var slow := float(enemy.get("slow_remaining",0.0))
@@ -346,11 +361,16 @@ func tick_combat(delta: float) -> void:
 		var lane := TowerLanes.advance(enemy,pace,delta,wall>0.0)
 		InfectedArt.animate(enemy,lane.direction,lane.moving,delta)
 		if lane.contact == 1 and wall > 0.0:
+			if not shield_engaged:
+				shield_engaged = true
+				_field_sound("shieldloop")
+			else: _field_sound("shieldhit")
 			wall = maxf(0,wall-delta*(10 if kind == 2 else 3))
 			if wall <= 0:
 				var target: Vector2 = lane.target
 				combat_effects.emit(target,HOME-target,true)
 				say("Perimeter breached")
+				_field_sound("powerdown")
 		elif lane.contact == 2:
 			var damage_taken := delta*(14 if kind == 2 else 4)*(1.0-armor)
 			health = maxf(0,health-damage_taken)
@@ -359,6 +379,8 @@ func tick_combat(delta: float) -> void:
 		say("The lanterns went out")
 		sound.silence()
 		tower_audio.silence()
+		event_audio.silence()
+		_field_sound("deathboom")
 		if hud.cinematic: hud.show_cinematic(false)
 		hud.show_page("defeat")
 		refresh()
@@ -399,7 +421,11 @@ func _damage_infected(enemy: Dictionary, amount: float, origin: Vector2, spark: 
 		if infected_falls.size() > MAX_INFECTED_FALLS: infected_falls.pop_front()
 		enemies.remove_at(index)
 		stats.kills += 1
+		if stats.kills == 1 or stats.kills%6 == 0: _field_sound("killconfirmed")
 		waves.register_defeat()
+
+func _field_sound(key: String) -> bool:
+	return event_audio.cue(key,not sound.muted and not sound.suspended and not on_title)
 
 func refresh() -> void:
 	var next: int = mini(50, waves.wave+1)
