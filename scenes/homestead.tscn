@@ -17,25 +17,3 @@ script = ExtResource("3")
 
 [node name="HUD" type="CanvasLayer" parent="."]
 script = ExtResource("4")
-
-[node name="Status" type="Label" parent="HUD"]
-offset_left = 20.0
-offset_top = 12.0
-
-[node name="Next" type="Button" parent="HUD"]
-offset_left = 20.0
-offset_top = 60.0
-offset_right = 200.0
-offset_bottom = 110.0
-text = "Start wave"
-
-[node name="Upgrade" type="Button" parent="HUD"]
-offset_left = 20.0
-offset_top = 120.0
-offset_right = 200.0
-offset_bottom = 170.0
-text = "Upgrade (50)"
-
-[node name="Report" type="Label" parent="HUD"]
-offset_left = 20.0
-offset_top = 190.0

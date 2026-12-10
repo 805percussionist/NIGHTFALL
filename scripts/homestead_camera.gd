@@ -1,7 +1,7 @@
 extends Camera2D
 
-@export var home_position := Vector2(480, 350)
-@export var home_zoom := 1.35
+@export var home_position := Vector2(480, 338)
+@export var home_zoom := 1.0
 @export var minimum_zoom := 0.65
 @export var maximum_zoom := 3.0
 @export var world_bounds := Rect2(0, 0, 960, 540)
@@ -52,7 +52,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					other = fingers[index]
 			var previous: Vector2 = fingers[event.index]
 			var old_distance := previous.distance_to(other)
-			var new_distance := event.position.distance_to(other)
+			var new_distance: float = event.position.distance_to(other)
 			if old_distance > 1.0:
 				set_zoom_level(zoom.x * new_distance / old_distance)
 		else:
