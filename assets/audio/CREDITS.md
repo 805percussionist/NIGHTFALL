@@ -8,4 +8,6 @@
 | groan_3, shriek_0, shriek_1 | [Anguished Zombie Moans 02, MalikArsYasakani](https://freesound.org/people/MalikArsYasakani/sounds/876576/), CC0; trimmed, filtered, with a pitch and echo treatment on the second shriek. |
 | lantern_day, fog_bed, shelter_alarm | Original sounds rendered for Nightfall by tools/render_soundscape.py, not third-party music. |
 
+The default night mix now uses the original `after_dark` and `distant_infected_0–2` rendered by `tools/render_after_dark.py`. The earlier CC0 vocal files are retained only for history and are not played.
+
 Suno's Free-plan audition tracks are not present in the project.

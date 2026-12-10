@@ -8,6 +8,8 @@
 
 - Added an audio-led dawn: release-safe Lantern Day starts quietly before the sunrise appears, then swells to its normal mix; birds join only from sunrise. The extended 52-second dawn adds pre-sun wind, spreading rose-gold shafts and gradual birdsong as the fog recedes. Exact recording audition stays local and requires authorization.
 
+- Replaced the rejected vocal bank in the default mix. The new original After Dark bed is a seamless 24-second loop of wind and subtle deep bass; three distant groans enter after dusk. Screeches no longer play.
+
 ### Backlog
 - **Approved / open:** Final directional infected sprite art and animation (assets need rights and hardware verification); commercial-eligible finished release music; on-device visual/audio mix and touch QA; full campaign pacing/balance; successful signed playtest export.
 - **Hold:** No APK until the approved backlog is reconciled and the build hold is lifted.

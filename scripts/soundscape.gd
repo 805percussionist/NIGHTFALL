@@ -8,6 +8,7 @@ var dawn_elapsed := Dawn.FULL_DAY
 var day: AudioStreamPlayer
 var birds: AudioStreamPlayer
 var fog: AudioStreamPlayer
+var after_dark: AudioStreamPlayer
 var alarm: AudioStreamPlayer
 var creature: AudioStreamPlayer
 var effects: Array[AudioStream] = []
@@ -32,12 +33,13 @@ func _ready() -> void:
 			day.stream = licensed_cue
 	birds = make_player("", false)
 	fog = make_player("fog_bed", true)
+	after_dark = make_player("after_dark",true)
 	alarm = make_player("shelter_alarm", false)
 	creature = make_player("", false)
 	for i in range(3):
 		bird_order.append(open_stream("birds_%d" % i))
 	bird_order.shuffle()
-	for key in ["groan_0","groan_1","groan_2","groan_3","shriek_0","shriek_1"]:
+	for key in ["distant_infected_0","distant_infected_1","distant_infected_2"]:
 		effects.append(open_stream(key))
 	birds.finished.connect(next_bird)
 
@@ -85,20 +87,21 @@ func start_siege() -> void:
 	night = true
 	birds.stop()
 	birds.volume_db = SILENT
-	next_fx = 2.7
+	next_fx = 5.0
 	if not muted:
 		if not fog.playing: fog.play()
+		if not after_dark.playing: after_dark.play()
 		alarm.volume_db = -1.0
 		alarm.play()
 	alarm_count += 1
 
 func set_suspended(on: bool) -> void:
 	suspended = on
-	for audio in [day,birds,fog,alarm,creature]:
+	for audio in [day,birds,fog,after_dark,alarm,creature]:
 		audio.stream_paused = on
 
 func silence() -> void:
-	for audio in [day,birds,fog,alarm,creature]:
+	for audio in [day,birds,fog,after_dark,alarm,creature]:
 		audio.stop()
 		audio.volume_db = SILENT
 	suspended = false
@@ -112,24 +115,26 @@ func update_mix(delta: float, darkness: float, crowd: int) -> void:
 		if not birds.playing: next_bird()
 		if birds.playing: birds.volume_db = Dawn.bird_db(dawn_elapsed)
 		fog.volume_db = move_toward(fog.volume_db,Dawn.wind_db(dawn_elapsed),delta*16.0)
+		after_dark.volume_db = move_toward(after_dark.volume_db,SILENT,delta*23.0)
+		if after_dark.playing and after_dark.volume_db <= SILENT: after_dark.stop()
 		if fog.volume_db <= SILENT and fog.playing: fog.stop()
 		return
 	if muted: return
 	day.volume_db = move_toward(day.volume_db,SILENT,delta*(32+20*darkness))
 	if day.volume_db <= SILENT and day.playing: day.stop()
-	fog.volume_db = move_toward(fog.volume_db,lerpf(-28.0,-11.0,darkness),delta*29.0)
+	fog.volume_db = move_toward(fog.volume_db,lerpf(-23.0,-38.0,darkness),delta*18.0)
+	after_dark.volume_db = move_toward(after_dark.volume_db,lerpf(-46.0,-8.0,smoothstep(0.07,0.94,darkness)),delta*13.0)
 	next_fx -= delta
-	if next_fx > 0 or creature.playing or effects.is_empty(): return
+	if next_fx > 0 or darkness < 0.19 or creature.playing or effects.is_empty(): return
 	if crowd <= 0:
 		next_fx = 1.5
 		return
-	var pick := rng.randi_range(0,3)
-	if darkness > 0.24 and rng.randf() < 0.22: pick = rng.randi_range(4,5)
+	var pick := rng.randi_range(0,effects.size()-1)
 	if pick == last_fx: pick = (pick+1)%effects.size()
 	last_fx = pick
 	creature.stream = effects[pick]
 	creature.pitch_scale = rng.randf_range(0.83,1.11)
-	creature.volume_db = (-9.0 if pick >= 4 else -12.0)+clampf(crowd*0.22,0.0,2.0)
+	creature.volume_db = lerpf(-22.0,-16.0,darkness)+clampf(crowd*0.13,0.0,2.0)
 	creature.play()
 	creature_count += 1
-	next_fx = rng.randf_range(2.6,6.3) if crowd >= 4 else rng.randf_range(4.2,8.6)
+	next_fx = rng.randf_range(4.5,8.5) if crowd >= 4 else rng.randf_range(6.0,12.0)
