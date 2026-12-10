@@ -1,9 +1,9 @@
 extends Node
 ## Mesh-only compound layer. The orthographic projection maps its ground back
 ## to the existing 2D combat coordinates; there are no collision/gameplay nodes.
-const TILT := 0.96
+const TILT := PI * 0.5
 const ORIGIN := Vector2(480, 270)
-const Y_SCALE := 0.8191915683 # sin(TILT)
+const Y_SCALE := 1.0 # Direct overhead: 1 ground unit equals 1 gameplay unit.
 var target: SubViewport
 var stage: Node3D
 var roofs: Node3D

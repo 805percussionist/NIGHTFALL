@@ -8,6 +8,7 @@ var sound := Soundscape.new()
 var visual_clock := 0.0
 const Report = preload("res://scripts/after_action.gd")
 const HOME := Vector2(480,350)
+const Ingress := preload("res://scripts/ingress_map.gd")
 const POSTS := [Vector2(340,440),Vector2(480,464),Vector2(620,440),Vector2(650,350),Vector2(620,263),Vector2(480,249),Vector2(340,263),Vector2(310,350)]
 const SAVE := "user://nightfall_checkpoint.cfg"
 var on_title := true
@@ -276,9 +277,9 @@ func tick_combat(delta: float) -> void:
 		var kind := 2 if waves.wave%10 == 0 and pending == 1 else (1 if waves.wave >= 5 and pending%5 == 0 else 0)
 		pending -= 1
 		spawn_clock = waves.next_spawn_delay(pending)
-		var origins := [Vector2(randf_range(350,610),80),Vector2(890,randf_range(230,465)),Vector2(randf_range(350,610),534),Vector2(70,randf_range(230,465))]
+		var origin := Ingress.sample_origins()[edge]
 		var toughness: float = (20.0+waves.wave*2.0)*(3.0 if kind == 2 else (0.7 if kind == 1 else 1.0))
-		enemies.append(InfectedArt.create(origins[edge],toughness,kind,randf()*TAU))
+		enemies.append(InfectedArt.create(origin,toughness,kind,randf()*TAU))
 	for enemy in enemies:
 		var pos: Vector2 = enemy.pos
 		var bearing := Vector2((pos.x-HOME.x)/165.0,(pos.y-HOME.y)/104.0).normalized()
@@ -355,6 +356,8 @@ func _draw() -> void:
 	if not mesh_layer:
 		world_art.draw_compound(self,HOME,camera.roof_visible,air.night_amount)
 	atmosphere_art.draw_land(self,air)
+	if not on_title and not hud.cinematic and health > 0 and (waves.active or waves.wave < 50):
+		Ingress.draw_entries(self, HOME, pending if waves.active else -1)
 	for i in range(5):
 		if tiers[i] <= 0: continue
 		var p := HOME+Vector2(-92+i*46,55)
