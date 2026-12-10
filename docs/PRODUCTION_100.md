@@ -11,5 +11,11 @@ Count only a unique implemented change with an acceptance check and a verified c
 | 003 | Cold Snap | Tier III Frost slows nearby enemies. | Chill effect and feedback tested. | [13013f8](https://github.com/805percussionist/NIGHTFALL/commit/13013f8db9b40865547a439cd5030f9a20abd45e) |
 | 004 | Lantern Lacquer | Buy and equip an amber cosmetic finish. | Ownership, asset tint and save behavior tested. | [13013f8](https://github.com/805percussionist/NIGHTFALL/commit/13013f8db9b40865547a439cd5030f9a20abd45e) |
 | 005 | Moonlit Enamel | Buy and equip a violet cosmetic finish. | Ownership, asset tint and save behavior tested. | [13013f8](https://github.com/805percussionist/NIGHTFALL/commit/13013f8db9b40865547a439cd5030f9a20abd45e) |
+| 006 | Repeater feedback | Brass tracer and original click sound. | Bounded impact and audio tests. | This commit |
+| 007 | Twin Spark feedback | Actual linked hits get an electric zigzag and distinct cue. | Linked-target and audio checks. | This commit |
+| 008 | Mortar feedback | Dashed trajectory, low dust and impact ring. | Localized lifecycle tested. | This commit |
+| 009 | Aftershock feedback | Delayed second ring and a deeper cue. | Timing and audio checks. | This commit |
+| 010 | Frost feedback | Chill ribbon and ice shards. | Frame and caps tests. | This commit |
+| 011 | Cold Snap feedback | Distinct radius and wider icy ripple. | Area and sound cue checks. | This commit |
 
 Next results go here; update the count only after source verification. Do not pad the list to meet a number.

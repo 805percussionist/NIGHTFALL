@@ -11,6 +11,7 @@ const HOME := Vector2(480,350)
 const TowerLanes := preload("res://scripts/tower_lanes.gd")
 const Defenses := preload("res://scripts/tower_defenses.gd")
 var turrets := Defenses.new()
+var tower_audio := preload("res://scripts/tower_audio.gd").new()
 var turret_skins := preload("res://scripts/tower_skins.gd").new()
 var turret_selected := 0
 const POSTS := [Vector2(340,440),Vector2(480,464),Vector2(620,440),Vector2(650,350),Vector2(620,263),Vector2(480,249),Vector2(340,263),Vector2(310,350)]
@@ -56,6 +57,8 @@ var combat_effects := CombatEffects.new()
 
 func _ready() -> void:
 	add_child(sound)
+	add_child(tower_audio)
+	turrets.on_shot = func(kind: int, cap: bool): tower_audio.cue(kind,cap,not sound.muted and not sound.suspended)
 	add_child(compound_meshes)
 	compound_meshes.populate_village(world_art.far_homes)
 	waves.wave_started.connect(_start)
@@ -100,6 +103,7 @@ func apply_command(action: String) -> bool:
 			has_save = not read_checkpoint().is_empty()
 			hud.show_cinematic(false)
 			sound.silence()
+			tower_audio.silence()
 			hud.show_page("title")
 		"primary", "deploy":
 			if waves.active and action == "primary":
@@ -109,6 +113,7 @@ func apply_command(action: String) -> bool:
 			if not waves.active or health <= 0: return false
 			paused = not paused
 			sound.set_suspended(paused)
+			if paused: tower_audio.silence()
 			hud.show_page("pause" if paused else "")
 		"heal":
 			if health >= 100 or not buy(15): return false
@@ -226,6 +231,7 @@ func reset_run(checkpoint: Dictionary) -> void:
 	enemies.clear()
 	infected_falls.clear()
 	combat_effects.active.clear()
+	tower_audio.silence()
 	pending = 0
 	spent = 0
 	stats.reset()
@@ -295,6 +301,7 @@ func _process(delta: float) -> void:
 	if on_title or paused or health <= 0: return
 	visual_clock += delta
 	turrets.tick_preparation_effects(delta)
+	tower_audio.tick(delta)
 	sound.update_mix(delta,air.night_amount,enemies.size()+pending)
 	notice_left = maxf(0,notice_left-delta)
 	var location: Vector2 = POSTS[post]
@@ -351,11 +358,12 @@ func tick_combat(delta: float) -> void:
 	if health <= 0:
 		say("The lanterns went out")
 		sound.silence()
+		tower_audio.silence()
 		if hud.cinematic: hud.show_cinematic(false)
 		hud.show_page("defeat")
 		refresh()
 		return
-	turrets.tick(delta,enemies,_damage_infected)
+	turrets.tick(delta,enemies,_damage_turret)
 	if not waves.active: return
 	fire_clock -= delta
 	if fire_clock > 0 or enemies.is_empty(): return
@@ -375,14 +383,17 @@ func tick_combat(delta: float) -> void:
 	fire_clock = shot_interval
 	_damage_infected(enemies[nearest],power,shot_from)
 
-func _damage_infected(enemy: Dictionary, amount: float, origin: Vector2) -> void:
+func _damage_turret(enemy: Dictionary, amount: float, origin: Vector2) -> void:
+	_damage_infected(enemy,amount,origin,false)
+
+func _damage_infected(enemy: Dictionary, amount: float, origin: Vector2, spark: bool = true) -> void:
 	var index := enemies.find(enemy)
 	if index < 0 or not waves.active: return
 	stats.damage_dealt += minf(amount,float(enemy.hp))
 	enemy.hp -= amount
 	var at: Vector2 = enemy.pos
 	InfectedArt.strike(enemy,at-origin)
-	combat_effects.emit(at-Vector2(0,27),at-origin)
+	if spark: combat_effects.emit(at-Vector2(0,27),at-origin)
 	if enemy.hp <= 0:
 		infected_falls.append({"pos":enemy.pos,"kind":enemy.kind,"facing":enemy.facing,"kick":enemy.kick,"age":0.0})
 		if infected_falls.size() > MAX_INFECTED_FALLS: infected_falls.pop_front()
@@ -423,6 +434,7 @@ func _draw() -> void:
 			draw_rect(Rect2(p+Vector2(j*4,0),Vector2(3,10)),Color("#e4ae6d"))
 	if not mesh_layer:
 		world_art.draw_perimeter(self,HOME,wall)
+	turrets.feedback.draw(self)
 	for entry in infected_falls:
 		InfectedArt.draw_fall(self,entry)
 	for enemy in enemies:

@@ -21,11 +21,14 @@ const FINISH_DETAILS := ["Original colors","Warm amber rails and lacquer","Moon-
 var slots: Dictionary = {}
 var owned_finishes: Dictionary = {0:true}
 var upgrade_fx: Array[Dictionary] = []
-var stage_fx: Array[Dictionary] = []
+var feedback := preload("res://scripts/tower_feedback.gd").new()
+var stage_fx: Array[Dictionary]:
+	get: return feedback.active
+var on_shot: Callable
 
 func restore(snapshot: Variant, ownership: Variant = null) -> void:
 	slots.clear()
-	stage_fx.clear()
+	feedback.active.clear()
 	upgrade_fx.clear()
 	owned_finishes = {0:true}
 	if ownership is Array:
@@ -66,6 +69,7 @@ func pulse_upgrade(id: int) -> void:
 	upgrade_fx.append({"pad":id,"left":1.04})
 
 func tick_preparation_effects(delta: float) -> void:
+	feedback.tick(delta)
 	for i in range(upgrade_fx.size()-1,-1,-1):
 		upgrade_fx[i].left -= delta
 		if upgrade_fx[i].left <= 0: upgrade_fx.remove_at(i)
@@ -93,12 +97,9 @@ func reset_fire() -> void:
 	for id in slots:
 		slots[id].cooldown = 0.0
 		slots[id].shots = 0
-	stage_fx.clear()
+	feedback.active.clear()
 
 func tick(delta: float, enemies: Array[Dictionary], damage_enemy: Callable) -> void:
-	for i in range(stage_fx.size()-1,-1,-1):
-		stage_fx[i].left -= delta
-		if stage_fx[i].left <= 0.0: stage_fx.remove_at(i)
 	for id in range(Lanes.PAD_COUNT):
 		if not slots.has(id): continue
 		var slot: Dictionary = slots[id]
@@ -138,7 +139,9 @@ func tick(delta: float, enemies: Array[Dictionary], damage_enemy: Callable) -> v
 			for enemy in enemies:
 				if is_same(enemy,target): continue
 				if hit.distance_squared_to(enemy.pos) <= radius*radius: affected.append(enemy)
-		stage_fx.append({"type":kind,"origin":origin,"hit":hit,"left":0.22,"arcs":visual_arcs,"radius":radius,"enhanced":capstone})
+		feedback.record(kind,origin,hit,visual_arcs,radius,capstone)
+		if on_shot.is_valid():
+			on_shot.call(kind,not visual_arcs.is_empty() if kind == 0 else capstone)
 		for enemy in affected:
 			if kind == 2:
 				var duration := 1.15+float(rank-1)*0.33 if is_same(enemy,target) else 0.72
@@ -186,22 +189,6 @@ func draw_mounts(canvas: Node2D, selected: int, placement_mode: bool, mesh_is_vi
 			canvas.draw_line(at-Vector2(4,0),at+Vector2(4,0),color,1.1,true)
 			canvas.draw_line(at-Vector2(0,4),at+Vector2(0,4),color,1.1,true)
 		canvas.draw_string(font,at+Vector2(-7.0,28.0),Lanes.PAD_TAGS[id],HORIZONTAL_ALIGNMENT_LEFT,-1,11,color)
-	for shot in stage_fx:
-		var kind: int = shot.type
-		var color := Color(COLORS[kind],clampf(float(shot.left)/0.22,0.0,1.0))
-		if kind == 1:
-			var age := 1.0-float(shot.left)/0.22
-			canvas.draw_arc(shot.hit,maxf(4.0,age*float(shot.radius)),0.0,TAU,28,color,2.0,true)
-			if shot.enhanced: canvas.draw_arc(shot.hit,maxf(3.0,age*float(shot.radius)*0.75),0.0,TAU,22,Color(color,0.52),1.4,true)
-		else:
-			canvas.draw_line(shot.origin,shot.hit,color,2.2,true)
-			for fork in shot.arcs:
-				var to: Vector2 = fork
-				var from: Vector2 = shot.hit
-				var bend := from.lerp(to,0.55)+(to-from).orthogonal().normalized()*7.0
-				canvas.draw_polyline(PackedVector2Array([from,bend,to]),Color(0.98,0.89,0.56,color.a),2.8,true)
-			if kind == 2 and shot.enhanced:
-				canvas.draw_arc(shot.hit,8.0+float(shot.radius)*(1.0-float(shot.left)/0.22),0.0,TAU,20,color,1.8,true)
 	for cue in upgrade_fx:
 		var id: int = cue.pad
 		if not slots.has(id): continue
