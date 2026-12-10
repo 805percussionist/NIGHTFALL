@@ -38,6 +38,40 @@ func _init() -> void:
 			Vector2(x-w*.51,y+h)]))
 		stone_tints.append(GROUND.lerp(Color("#647067"),0.22+float(i%5)*0.054))
 
+func draw_landscape(target: Node2D, night_amount: float) -> void:
+	# Gentle shoulder terrain hides the old flat ridge cutoff behind the village.
+	var mottled := Color("#454f48").lerp(Color("#2d3c4a"),night_amount*.86)
+	var darker := Color("#394845").lerp(Color("#293745"),night_amount*.83)
+	var path := Color("#7f7660").lerp(Color("#4b5360"),night_amount*.88)
+	for side in [-1.0,1.0]:
+		var shore := PackedVector2Array([Vector2(480+side*844,230),Vector2(480+side*480,216),
+			Vector2(480+side*299,205),Vector2(480+side*181,238),Vector2(480+side*113,303),
+			Vector2(480+side*168,468),Vector2(480+side*319,610),Vector2(480+side*845,684)])
+		target.draw_colored_polygon(shore,darker)
+		for i in range(4):
+			var h := 258.0+float(i)*71
+			var x: float = 480+side*(213.0+float(i)*46.0)
+			var terrace := PackedVector2Array([Vector2(x,h),Vector2(x+side*58,h-19),
+				Vector2(x+side*143,h-24),Vector2(x+side*261,h+9),Vector2(x+side*240,h+37),
+				Vector2(x+side*97,h+37),Vector2(x+side*15,h+25)])
+			target.draw_colored_polygon(terrace,mottled.lerp(Color("#7c6b55"),0.10+float(i%2)*0.07))
+			target.draw_line(Vector2(x+side*16,h+26),Vector2(x+side*110,h+36),path,1.4,true)
+		var path_marks := PackedVector2Array([Vector2(480+side*186,254),Vector2(480+side*257,303),
+			Vector2(480+side*281,358),Vector2(480+side*344,412),Vector2(480+side*391,464),
+			Vector2(480+side*495,498),Vector2(480+side*659,535)])
+		target.draw_polyline(path_marks,path.darkened(.30),8,true)
+		target.draw_polyline(path_marks,path,3,true)
+		for i in range(28):
+			var angle := float(i)*.58
+			var y := 282.0+float(i*59%301)
+			var x: float = 480+side*(216.0+float(i*71%354)+(y-280)*0.22)
+			var tone := mottled.lerp(path,.12+float(i%4)*.093)
+			target.draw_line(Vector2(x,y),Vector2(x+cos(angle)*9.2,y+sin(angle)*2.1),tone,1.3,true)
+		for i in range(10):
+			var y := 250.0+float(i*63%299)
+			var x: float = 480+side*(281.0+float(i*71%222)+(y-270)*.37)
+			prop(target,6,Vector2(x,y),38.0+float(i%4)*8.0)
+
 func draw_road(target: Node2D) -> void:
 	target.draw_colored_polygon(PackedVector2Array([Vector2(392,159),Vector2(571,159),Vector2(932,630),Vector2(29,630)]),Color("#404c46"))
 	target.draw_colored_polygon(PackedVector2Array([Vector2(434,149),Vector2(528,149),Vector2(842,651),Vector2(114,651)]),GROUND)

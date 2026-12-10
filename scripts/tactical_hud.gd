@@ -1,12 +1,13 @@
 extends CanvasLayer
 signal command(action: String)
-const GOLD := Color("#f4c494")
+const GOLD := Color("#90d7f6")
+const WARNING := Color("#ffc183")
 const WHITE := Color("#edf1ef")
 const SOFT := Color("#a9bac0")
 const RED := Color("#ea8174")
 const JADE := Color("#89b7a5")
-const EDGE := Color("#5a5147")
-const DARK := Color("#121a20")
+const EDGE := Color("#3c5769")
+const DARK := Color("#111b26")
 const TITLES := ["Gatehouse", "Armory", "Infirmary", "Workshop", "Veranda"]
 const BENEFITS := ["Restores the perimeter", "Raises shot damage", "Adds damage resistance", "More supplies per clear", "Reinforces the perimeter"]
 var tray := ""
@@ -17,6 +18,10 @@ var readout := {}
 var tools := {}
 var build_buttons: Array[Button] = []
 var build_progress: Array[ProgressBar] = []
+var build_states: Array[Label] = []
+var upgrade_values := {}
+var upgrade_states := {}
+var upgrade_header: Label
 var pages := {}
 var report: Label
 var resume: Button
@@ -29,7 +34,7 @@ func style(fill: Color, stroke: Color, strong := false) -> StyleBoxFlat:
 	box.border_color = stroke
 	box.set_border_width_all(1)
 	box.border_width_top = 2 if strong else 1
-	box.set_corner_radius_all(6)
+	box.set_corner_radius_all(8)
 	box.content_margin_left = 8
 	box.content_margin_right = 8
 	return box
@@ -42,7 +47,7 @@ func place(node: Control, rect: Rect2, target: Node = null) -> void:
 func slab(rect: Rect2, target: Node = null) -> Panel:
 	var frame := Panel.new()
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.add_theme_stylebox_override("panel", style(Color("#10171df5"), EDGE, true))
+	frame.add_theme_stylebox_override("panel", style(Color("#111d2af7"), EDGE, true))
 	place(frame, rect, target)
 	return frame
 
@@ -55,18 +60,19 @@ func label(rect: Rect2, caption: String, size_px: int, tint := WHITE, target: No
 	place(out, rect, target)
 	return out
 
-func button(rect: Rect2, caption: String, action: String, target: Node = null) -> Button:
+func button(rect: Rect2, caption: String, action: String, target: Node = null, route := "") -> Button:
 	var out := Button.new()
+	out.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	out.text = caption
 	out.add_theme_font_size_override("font_size", 15)
 	out.add_theme_color_override("font_color", WHITE)
 	out.add_theme_color_override("font_disabled_color", Color("#8b979a"))
 	out.add_theme_stylebox_override("normal", style(DARK, EDGE))
-	out.add_theme_stylebox_override("hover", style(Color("#243138"), GOLD, true))
-	out.add_theme_stylebox_override("pressed", style(Color("#434035"), GOLD, true))
-	out.add_theme_stylebox_override("focus", style(Color(0,0,0,0), JADE))
+	out.add_theme_stylebox_override("hover", style(Color("#213a4e"), GOLD, true))
+	out.add_theme_stylebox_override("pressed", style(Color("#265473"), GOLD, true))
+	out.add_theme_stylebox_override("focus", style(Color(0,0,0,0), Color("#b5efff"), true))
 	out.add_theme_stylebox_override("disabled", style(Color("#171d22"), Color("#3c474b")))
-	out.pressed.connect(func(): command.emit(action))
+	out.pressed.connect(func(): command.emit(action if route.is_empty() else route))
 	place(out, rect, target)
 	tools[action] = out
 	return out
@@ -105,21 +111,23 @@ func _ready() -> void:
 	ui.theme = ui_theme
 	slab(Rect2(12,10,419,79))
 	slab(Rect2(705,10,243,79))
-	slab(Rect2(334,397,292,58))
+	slab(Rect2(326,393,308,60))
 	var plate := TextureRect.new()
 	plate.texture = load(ICON_ROOT+"nightfall-plate.svg")
+	plate.modulate = Color("#bfdbf4")
 	plate.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	place(plate,Rect2(334,397,292,58))
+	place(plate,Rect2(326,393,308,60))
 	label(Rect2(28,19,181,18), "N I G H T F A L L", 14, GOLD)
 	readout.wave = label(Rect2(26,41,205,28), "", 22)
 	readout.phase = label(Rect2(224,21,205,24), "", 17, GOLD)
 	readout.threat = label(Rect2(224,48,220,22), "", 14, SOFT)
-	readout.supplies = label(Rect2(447,399,141,31), "", 25)
-	readout.health = label(Rect2(368,426,106,18), "", 15)
-	readout.wall = label(Rect2(508,426,112,18), "", 15)
-	readout.hp_bar = meter(Rect2(347,446,112,6), JADE)
-	readout.wall_bar = meter(Rect2(502,446,111,6), GOLD)
+	readout.supplies = label(Rect2(326,397,308,29), "", 23)
+	readout.supplies.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	readout.health = label(Rect2(365,423,107,18), "", 14)
+	readout.wall = label(Rect2(502,423,122,18), "", 14)
+	readout.hp_bar = meter(Rect2(345,443,118,6), JADE)
+	readout.wall_bar = meter(Rect2(485,443,130,6), GOLD)
 	readout.right = label(Rect2(716,19,210,20),"",14,GOLD)
 	readout.right_two = label(Rect2(716,47,221,21),"",14,SOFT)
 	readout.weather = label(Rect2(710,92,241,22),"",14,GOLD)
@@ -132,13 +140,17 @@ func _ready() -> void:
 	button(Rect2(472,480,134,42), "Operations", "build").icon = load(ICON_ROOT+"hammer.svg")
 	button(Rect2(614,480,118,42), "Camera", "camera").icon = load(ICON_ROOT+"camera.svg")
 	button(Rect2(740,480,196,42), "Deploy next night", "primary")
-	var operations := page("build", "Operations / Construction")
-	label(Rect2(18,49,550,21), "Improvements finish during combat. Each has five tiers.", 14, SOFT, operations)
+	var operations := page("build", "Homestead operations")
+	label(Rect2(18,51,545,21), "Five construction tiers per station. Jobs advance during combat.", 14, SOFT, operations)
 	for i in range(TITLES.size()):
-		var y := float(78 + 48*i)
-		build_buttons.append(button(Rect2(18,y,295,42), "", "build_%d" % i, operations))
-		label(Rect2(330,y+2,230,18), BENEFITS[i], 13, SOFT, operations)
-		build_progress.append(meter(Rect2(330,y+24,226,10), JADE, operations))
+		var y := float(77 + 45*i)
+		var row := slab(Rect2(17,y,558,42),operations)
+		label(Rect2(12,2,137,18), TITLES[i], 15, WHITE, row)
+		label(Rect2(12,21,218,16), BENEFITS[i], 12, SOFT, row)
+		build_states.append(label(Rect2(228,4,157,15), "", 12, GOLD, row))
+		build_progress.append(meter(Rect2(228,25,145,7), JADE, row))
+		build_buttons.append(button(Rect2(397,0,160,42), "", "build_%d" % i, row))
+	button(Rect2(18,305,180,28), "Field upgrades", "ops_to_kit", operations, "kit")
 	var cam := page("camera", "Field camera")
 	label(Rect2(18,56,550,27), "Drag to pan, pinch to zoom. Home restores the view.", 16, SOFT, cam)
 	button(Rect2(20,108,158,50), "Zoom in", "zoom_in", cam)
@@ -146,22 +158,20 @@ func _ready() -> void:
 	button(Rect2(360,108,178,50), "Home", "home", cam)
 	button(Rect2(20,172,158,50), "Hide roof", "roof", cam)
 	button(Rect2(190,172,158,50), "Cinematic", "cinema", cam)
-	var kit := page("kit", "Field upgrades")
-	button(Rect2(20,80,270,48), "Shot damage +6 · 25", "damage", kit)
-	button(Rect2(20,140,270,48), "Faster cycle · 30", "rate", kit)
-	button(Rect2(20,200,270,48), "Armor +8% · 35", "armor", kit)
+	_build_upgrade_console()
 
 	button(Rect2(18,398,142,45), "Upgrades", "kit")
 	button(Rect2(800,398,141,45), "Report", "report")
-	icon(Rect2(429,407,16,16),"coins")
-	icon(Rect2(346,429,15,15),"heart")
-	icon(Rect2(488,429,15,15),"shield")
+	icon(Rect2(355,402,16,16),"coins")
+	icon(Rect2(346,424,14,14),"heart")
+	icon(Rect2(484,424,14,14),"shield")
 	tools.kit.icon = load(ICON_ROOT+"crosshair.svg") if ResourceLoader.exists(ICON_ROOT+"crosshair.svg") else null
 	tools.report.icon = load(ICON_ROOT+"file-text.svg") if ResourceLoader.exists(ICON_ROOT+"file-text.svg") else null
 	icon(Rect2(928,16,14,14),"flag")
 	var debrief := page("report", "After action / Night report")
 	report = label(Rect2(22,66,542,180), "", 20, WHITE, debrief)
 	button(Rect2(22,264,220,48), "Continue to prep", "close_report", debrief)
+	button(Rect2(350,264,220,48), "Deploy next night", "deploy_from_report", debrief, "deploy")
 	var start := page("title", "NIGHTFALL / The lantern line")
 	tools.close_title.hide()
 	label(Rect2(21,77,535,47),"Fifty nights. One mountain village.",24,WHITE,start)
@@ -184,6 +194,47 @@ func _ready() -> void:
 	restore.pressed.connect(func(): command.emit("cinema"))
 	place(restore, Rect2(821,12,125,45), self)
 	restore.hide()
+
+func _build_upgrade_console() -> void:
+	var kit := page("kit", "Field upgrades")
+	upgrade_header = label(Rect2(18,51,550,24), "", 14, SOFT, kit)
+	var definitions := [
+		["damage", "Impact tuning", "Auto-fire damage per hit", "crosshair"],
+		["rate", "Action cycling", "Seconds between auto-fire shots", "flag"],
+		["armor", "Settlement armor", "Reduces damage after perimeter falls", "shield"],
+	]
+	for i in range(definitions.size()):
+		var row := slab(Rect2(17,82+i*67,558,61),kit)
+		var key: String = definitions[i][0]
+		icon(Rect2(12,14,25,25),definitions[i][3],row)
+		label(Rect2(46,8,266,20),definitions[i][1],17,WHITE,row)
+		label(Rect2(46,35,266,16),definitions[i][2],12,SOFT,row)
+		upgrade_values[key] = label(Rect2(282,7,129,21),"",16,GOLD,row)
+		upgrade_states[key] = label(Rect2(282,34,132,15),"",12,SOFT,row)
+		button(Rect2(414,8,131,45),"",key,row)
+	button(Rect2(18,286,207,39),"Homestead operations","kit_to_ops",kit,"build")
+	label(Rect2(244,295,318,18),"Purchases update your field statistics immediately.",12,SOFT,kit)
+
+func _sync_upgrade(action: String, value: String, cost: int, data: Dictionary, capped: bool) -> void:
+	var buy_button: Button = tools[action]
+	var status_label: Label = upgrade_states[action]
+	upgrade_values[action].text = value
+	var difference: int = maxi(0,cost-int(data.cash))
+	var temporary_lock: bool = bool(data.paused) or bool(data.over)
+	buy_button.disabled = capped or temporary_lock or difference > 0
+	buy_button.text = "MAXED" if capped else "%d CR" % cost
+	status_label.text = "Max tier" if capped else ("Unavailable" if temporary_lock else ("Need +%d CR" % difference if difference > 0 else "Ready to purchase"))
+	status_label.modulate = WARNING if not capped and difference > 0 else WHITE
+	buy_button.tooltip_text = status_label.text
+
+func _sync_upgrade_console(data: Dictionary) -> void:
+	upgrade_header.text = "%d CR available   /   %s" % [data.cash,"Combat active" if data.active else "Preparation"]
+	var cap_rate: bool = float(data.rate) <= 0.14
+	var cap_armor: bool = float(data.armor) >= 0.64
+	var effective_damage: float = float(data.damage)+(8.0 if int(data.tiers[4]) == 5 else 0.0)
+	_sync_upgrade("damage","%d → %d" % [effective_damage,effective_damage+6.0],25,data,false)
+	_sync_upgrade("rate","%.2f s" % data.rate if cap_rate else "%.2f → %.2f s" % [data.rate,maxf(0.14,float(data.rate)*0.83)],30,data,cap_rate)
+	_sync_upgrade("armor","64%" if cap_armor else "%.0f → %.0f%%" % [float(data.armor)*100.0,minf(0.64,float(data.armor)+0.08)*100.0],35,data,cap_armor)
 
 func show_page(key: String) -> void:
 	tray = key
@@ -210,12 +261,12 @@ func sync(data: Dictionary) -> void:
 	readout.hp_bar.value = data.health
 	readout.wall_bar.value = data.wall
 	readout.notice.text = data.notice
+	readout.notice.modulate = WARNING if String(data.notice).begins_with("SHELTER ALARM") else WHITE
 	readout.weather.text = data.weather if data.active else ""
 	readout.right.text = "%d ON FIELD  ·  %d INBOUND" % [data.live,data.pending] if data.active else "NEXT NIGHT  /  %02d" % data.upcoming
 	readout.right_two.text = "%d ELIMINATED   ·   %02d:%02d" % [data.kills,int(data.time)/60,int(data.time)%60] if data.active else data.weather
-	tools.damage.disabled = data.cash < 25 or data.paused or data.over
-	tools.rate.disabled = data.cash < 30 or data.rate <= 0.14 or data.paused or data.over
-	tools.armor.disabled = data.cash < 35 or data.armor >= 0.64 or data.paused or data.over
+	if tray == "kit":
+		_sync_upgrade_console(data)
 	tools.report.disabled = data.report.is_empty() or data.paused
 	readout.loadout.text = "DAMAGE  %d    /    GUARD  %d%%    /    PATROL  %d OF 8" % [data.damage, roundi(data.armor*100), data.post]
 	tools.heal.disabled = data.cash < 15 or data.health >= 100 or data.over or data.paused
@@ -224,6 +275,7 @@ func sync(data: Dictionary) -> void:
 	tools.build.disabled = data.over or data.paused
 	tools.primary.text = "Resume" if data.paused else ("Pause" if data.active else ("Campaign secured" if data.won else ("Shift lost" if data.over else "Deploy night %02d" % data.upcoming)))
 	tools.primary.disabled = data.over or data.won
+	tools.deploy_from_report.disabled = data.active or data.over or data.won or data.paused
 	tools.kit.disabled = data.over or data.paused
 	tools.continue.disabled = not data.has_save
 	tools.retry.disabled = not data.has_save
@@ -233,12 +285,16 @@ func sync(data: Dictionary) -> void:
 		var tier: int = data.tiers[i]
 		var job: Dictionary = data.jobs.get(i, {})
 		var price := 20 + tier*15
-		var suffix := "MAX" if tier >= 5 else "%d CR" % price
-		if not job.is_empty():
-			suffix = "%ds left" % ceili(job.left)
-		build_buttons[i].text = "%s  ·  %d/5  ·  %s" % [TITLES[i],tier,suffix]
-		build_buttons[i].disabled = tier >= 5 or not job.is_empty() or data.cash < price or data.over
-		build_progress[i].value = 0 if job.is_empty() else (1.0-job.left/job.duration)*100.0
+		if tray != "build": continue
+		var remaining: int = maxi(0,price-int(data.cash))
+		var suffix := "%d CR" % price
+		if tier >= 5: suffix = "MAXED"
+		elif not job.is_empty(): suffix = "%ds LEFT" % ceili(float(job.left))
+		elif remaining > 0: suffix = "NEED +%d CR" % remaining
+		build_buttons[i].text = suffix
+		build_buttons[i].disabled = tier >= 5 or not job.is_empty() or remaining > 0 or data.over or data.paused
+		build_states[i].text = "TIER %d / 5  ·  %s" % [tier,"BUILDING" if not job.is_empty() else "READY" if tier < 5 else "COMPLETE"]
+		build_progress[i].value = tier*20.0 if job.is_empty() else (1.0-float(job.left)/maxf(float(job.duration),0.001))*100.0
 	if not data.report.is_empty():
 		var details: Dictionary = data.report
 		report.text = "Night %02d  /  %d infected eliminated\n\nEarned   +%d CR      Spent   −%d CR      Net   %+d CR\nDamage dealt   %d      Damage taken   %d\nHome   %d%%      Perimeter   %d%%      Time   %.1fs" % [details.wave,details.kills,details.earned,details.spent,details.earned-details.spent,roundi(details.damage_dealt),roundi(details.damage_received),ceili(details.health),ceili(details.wall),details.elapsed_seconds]

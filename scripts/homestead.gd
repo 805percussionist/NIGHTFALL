@@ -270,9 +270,7 @@ func tick_combat(delta: float) -> void:
 		var edge := pending%4
 		var kind := 2 if waves.wave%10 == 0 and pending == 1 else (1 if waves.wave >= 5 and pending%5 == 0 else 0)
 		pending -= 1
-		# The opening night releases four pairs; the final pair reaches the field
-		# after the sunset-to-night passage instead of clearing in a few seconds.
-		spawn_clock = (21.0 if pending%2 == 0 else 0.72) if waves.wave == 1 else maxf(0.75,2.7-waves.wave*0.03)
+		spawn_clock = waves.next_spawn_delay(pending)
 		var origins := [Vector2(randf_range(350,610),80),Vector2(890,randf_range(230,465)),Vector2(randf_range(350,610),534),Vector2(70,randf_range(230,465))]
 		var toughness: float = (20.0+waves.wave*2.0)*(3.0 if kind == 2 else (0.7 if kind == 1 else 1.0))
 		enemies.append(InfectedArt.create(origins[edge],toughness,kind,randf()*TAU))
@@ -301,9 +299,15 @@ func tick_combat(delta: float) -> void:
 		return
 	fire_clock -= delta
 	if fire_clock > 0 or enemies.is_empty(): return
-	var nearest := 0
+	var nearest := -1
+	var reach: float = waves.firing_range()
+	var best_sq := reach*reach
 	for i in range(enemies.size()):
-		if survivor.distance_squared_to(enemies[i].pos) < survivor.distance_squared_to(enemies[nearest].pos): nearest = i
+		var distance_sq := survivor.distance_squared_to(enemies[i].pos)
+		if distance_sq < best_sq:
+			nearest = i
+			best_sq = distance_sq
+	if nearest < 0: return
 	var power := damage + (8.0 if tiers[4] == 5 else 0.0)
 	shot_from = survivor - Vector2(0,13)
 	shot = enemies[nearest].pos - Vector2(0,27)
@@ -339,6 +343,7 @@ func _draw() -> void:
 		ridge.append(Vector2(1600,450))
 		var ridge_color: Color = [Color("#504454"),Color("#3f3d4c"),Color("#293942")][rid]
 		draw_colored_polygon(ridge,ridge_color.lerp(Color("#161e34"),air.night_amount*0.55))
+	world_art.draw_landscape(self,air.night_amount)
 	world_art.draw_road(self)
 	world_art.draw_village(self,camera.roof_visible)
 	world_art.draw_compound(self,HOME,camera.roof_visible,air.night_amount)

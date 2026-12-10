@@ -12,7 +12,7 @@ func set_wave(number: int, active: bool, time_in_wave: float, clock: float, dawn
 	dawn_elapsed = dawn_seconds
 	in_siege = active
 	weather = (maxi(1,number)-1)%WEATHER.size()
-	night_amount = smoothstep(3.0,68.0,time_in_wave) if active else 0.0
+	night_amount = smoothstep(3.0,22.0 if number == 1 else 24.0,time_in_wave) if active else 0.0
 	elapsed = clock
 
 func label_text() -> String:

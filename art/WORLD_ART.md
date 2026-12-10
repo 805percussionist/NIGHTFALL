@@ -15,7 +15,8 @@ art are retained. Runtime world art is under 100 KB PNG combined.
 - `courtyard_props.png`: 4×2 atlas, 96px cells. Planks, pond, vegetable bed,
   pots, barrels, hanging lanterns, cedar and stepping stones.
 - `scripts/world_art.gd`: dormant scene dressing only. It creates no collision
-  shapes, physics actors or interactables. It retains the established combat
+  shapes, physics actors or interactables. It adds terraced shoulders, hillside paths and cedar groups around the
+  combat lane. It retains the established combat
   geometry, visual perimeter radius, roof control and foreground silhouettes.
 
 Regenerate from the original editable source recipe:

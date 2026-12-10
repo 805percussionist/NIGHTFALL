@@ -5,6 +5,8 @@ class Sample extends Node2D:
 	var art := World.new()
 	var drawn := 0
 	func _draw() -> void:
+		art.draw_landscape(self,0.0)
+		art.draw_landscape(self,1.0)
 		art.draw_road(self)
 		art.draw_village(self)
 		art.draw_village(self,false)
