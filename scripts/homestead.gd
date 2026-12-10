@@ -52,6 +52,7 @@ var combat_effects := CombatEffects.new()
 func _ready() -> void:
 	add_child(sound)
 	add_child(compound_meshes)
+	compound_meshes.populate_village(world_art.far_homes)
 	waves.wave_started.connect(_start)
 	waves.wave_completed.connect(_complete)
 	hud.command.connect(apply_command)
@@ -349,7 +350,7 @@ func _draw() -> void:
 		draw_colored_polygon(ridge,ridge_color.lerp(Color("#161e34"),air.night_amount*0.55))
 	world_art.draw_landscape(self,air.night_amount)
 	world_art.draw_road(self)
-	world_art.draw_village(self,camera.roof_visible)
+	world_art.draw_village(self,camera.roof_visible,not compound_meshes.can_render())
 	var mesh_layer := compound_meshes.render_on(self)
 	if not mesh_layer:
 		world_art.draw_compound(self,HOME,camera.roof_visible,air.night_amount)

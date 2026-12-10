@@ -111,14 +111,15 @@ func draw_compound(target: Node2D, home: Vector2, roof_visible: bool, n := 0.0) 
 	target.draw_texture_rect(BASE,at,false)
 	if roof_visible: target.draw_texture_rect(ROOF,at,false)
 
-func draw_village(target: Node2D, roofs_visible := true) -> void:
+func draw_village(target: Node2D, roofs_visible := true, draw_facades := true) -> void:
 	var art := FACADES if roofs_visible else VILLAGE_ROOMS
 	for h in far_homes:
 		var pos: Vector2 = h.pos
 		var size := Vector2(h.w,h.w*0.75)
 		var part := Vector2((h.variant%2)*192,(h.variant/2)*144)
-		target.draw_texture_rect_region(art,Rect2(pos-Vector2(size.x*0.5,size.y),size),
-			Rect2(part,Vector2(192,144)),Color.WHITE,false,true)
+		if draw_facades:
+			target.draw_texture_rect_region(art,Rect2(pos-Vector2(size.x*0.5,size.y),size),
+				Rect2(part,Vector2(192,144)),Color.WHITE,false,true)
 		var side: int = h.side
 		if h.w > 45.0:
 			var front := pos+Vector2(side*4.0,7.0)

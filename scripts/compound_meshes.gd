@@ -14,6 +14,9 @@ var fill: Environment
 var coverage := Rect2()
 var blocks := BoxMesh.new()
 var materials: Dictionary = {}
+var village_bases: Node3D
+var village_shells: Node3D
+var village_batches: Dictionary = {}
 
 func _ready() -> void:
 	target = SubViewport.new()
@@ -59,15 +62,18 @@ func sync(rect: Rect2, night: float, roof_visible: bool, integrity: float) -> vo
 	view.position = center + Vector3(0, sin(TILT) * 900.0, cos(TILT) * 900.0)
 	view.rotation.x = -TILT
 	view.size = rect.size.y
-	key.light_color = Color("#ffe3c1").lerp(Color("#92abff"), night)
-	key.light_energy = lerpf(0.97, 0.44, night)
-	fill.ambient_light_energy = lerpf(0.72, 0.41, night)
+	key.light_color = Color("#ffe3c1").lerp(Color("#a8b9f2"), night)
+	key.light_energy = lerpf(0.97, 0.51, night)
+	fill.ambient_light_energy = lerpf(0.72, 0.49, night)
 	roofs.visible = roof_visible
+	if is_instance_valid(village_shells): village_shells.visible = roof_visible
 	fence.visible = integrity > 0.0
 
+func can_render() -> bool:
+	return is_instance_valid(target) and coverage.size.y > 0.0 and DisplayServer.get_name() != "headless"
+
 func render_on(canvas: Node2D) -> bool:
-	if not is_instance_valid(target) or coverage.size.y <= 0.0: return false
-	if DisplayServer.get_name() == "headless": return false
+	if not can_render(): return false
 	canvas.draw_texture_rect(target.get_texture(), coverage, false)
 	return true
 
@@ -150,3 +156,85 @@ func _perimeter() -> void:
 		_box(fence, gate + Vector3.UP*42, Vector3(8,9,8), "#e4a75f", Vector3.ZERO, true)
 		_box(fence, gate + Vector3.UP*48, Vector3(12,3,12), "#48434a")
 	_box(fence, plane(Vector2(480,454), 35), Vector3(90,5,6), "#755940")
+
+func populate_village(placements: Array[Dictionary]) -> void:
+	if is_instance_valid(village_bases): return
+	village_bases = Node3D.new()
+	village_bases.name = "VillageRooms"
+	stage.add_child(village_bases)
+	village_shells = Node3D.new()
+	village_shells.name = "VillageShells"
+	stage.add_child(village_shells)
+	for placement in placements:
+		_village_house(placement)
+	for group in village_batches.values():
+		var geometry := MultiMesh.new()
+		geometry.transform_format = MultiMesh.TRANSFORM_3D
+		geometry.mesh = blocks
+		geometry.instance_count = group.parts.size()
+		for index in range(geometry.instance_count):
+			geometry.set_instance_transform(index, group.parts[index])
+		var draw := MultiMeshInstance3D.new()
+		draw.multimesh = geometry
+		draw.material_override = _material(group.hex, group.glow)
+		var container := village_shells if bool(group.shell) else village_bases
+		container.add_child(draw)
+	village_batches.clear()
+
+func _village_box(shell: bool, entry: Transform3D, pos: Vector3, size: Vector3, hex: String, slope := 0.0, glow := false) -> void:
+	var tag := "%s:%s:%s" % [shell, glow, hex]
+	if not village_batches.has(tag):
+		village_batches[tag] = {"shell":shell, "hex":hex, "glow":glow, "parts":[]}
+	var primitive := Transform3D(Basis(Vector3.RIGHT, slope).scaled_local(size), pos)
+	village_batches[tag].parts.append(entry * primitive)
+
+func _village_house(placement: Dictionary) -> void:
+	var variant := int(placement.variant) % 4
+	var size := float(placement.w)
+	var foot: Vector2 = placement.pos
+	# The original placement marks the centre of the front of the building.
+	var yaw := float(placement.side) * -0.13
+	var bezel := Transform3D(Basis(Vector3.UP, yaw).scaled_local(Vector3.ONE * size), plane(foot) - Vector3(0, 0, size*0.25))
+	var wall_height: float = [0.32, 0.43, 0.28, 0.37][variant]
+	var pitch: float = [0.37, 0.51, 0.27, 0.43][variant]
+	var facade: String = ["#a99178", "#b4a48c", "#80665a", "#9c8374"][variant]
+	var roof_color: String = ["#384759", "#4f5868", "#62565a", "#525365"][variant]
+	_village_box(false,bezel,Vector3(0,0.023,0),Vector3(0.92,0.046,0.55),"#6f665c")
+	_village_box(false,bezel,Vector3(0,0.055,0),Vector3(0.84,0.03,0.48),"#88684f")
+	_village_box(false,bezel,Vector3(-0.20,0.078,-0.055),Vector3(0.33,0.014,0.29),"#b19e75")
+	_village_box(false,bezel,Vector3(0.22,0.125,-0.16),Vector3(0.24,0.11,0.105),"#634d42")
+	_village_box(false,bezel,Vector3(0.19,0.10,0.08),Vector3(0.18,0.06,0.14),"#6f5643")
+	_village_box(false,bezel,Vector3(0,0.112,-0.08),Vector3(0.026,0.12,0.31),"#79604c")
+	_village_box(false,bezel,Vector3(0,0.027,0.303),Vector3(0.47,0.043,0.082),"#6f665c")
+	var middle := 0.06 + wall_height * 0.5
+	for side in [-1.0,1.0]:
+		_village_box(true,bezel,Vector3(side*0.393,middle,0),Vector3(0.045,wall_height,0.49),facade)
+		_village_box(true,bezel,Vector3(side*0.242,middle,0.233),Vector3(0.31,wall_height,0.049),facade)
+		_village_box(true,bezel,Vector3(side*0.402,middle,0.26),Vector3(0.034,wall_height,0.036),"#624c44")
+		if variant == 2 and side > 0: continue
+		var window := Vector3(side*0.245,middle + 0.02,0.264)
+		_village_box(true,bezel,window,Vector3(0.182,0.134,0.018),"#58473c")
+		_village_box(true,bezel,window + Vector3(0,0,0.011),Vector3(0.153,0.105,0.011),"#ebb26b",0.0,true)
+		_village_box(true,bezel,window + Vector3(0,0,0.021),Vector3(0.012,0.109,0.009),"#624c44")
+		_village_box(true,bezel,window + Vector3(0,0,0.022),Vector3(0.158,0.011,0.009),"#624c44")
+	_village_box(true,bezel,Vector3(0,middle,-0.23),Vector3(0.77,wall_height,0.046),facade)
+	_village_box(true,bezel,Vector3(0,0.153,0.245),Vector3(0.176,0.196,0.058),"#634d42")
+	var eaves := 0.065 + wall_height
+	var roof_len: float = 0.35 if variant != 3 else 0.39
+	for side in [-1.0,1.0]:
+		var ridge := Vector3(0,eaves+sin(pitch)*roof_len*0.5,side*cos(pitch)*roof_len*0.5)
+		_village_box(true,bezel,ridge,Vector3(0.97,0.033,roof_len),roof_color,side*pitch)
+		if size > 57.0:
+			for rib in range(7):
+				_village_box(true,bezel,ridge+Vector3(-0.39+rib*0.13,0.023,0),Vector3(0.016,0.014,roof_len),roof_color,side*pitch)
+	_village_box(true,bezel,Vector3(0,eaves+sin(pitch)*roof_len,0),Vector3(1.0,0.027,0.045),roof_color)
+	if variant == 1:
+		# Tall lodging house with a separate lower porch line.
+		_village_box(true,bezel,Vector3(0,0.229,0.289),Vector3(0.86,0.031,0.19),roof_color,0.17)
+	elif variant == 2:
+		_village_box(true,bezel,Vector3(0.24,0.16,0.259),Vector3(0.22,0.13,0.027),"#624c44")
+	elif variant == 3:
+		# Market frontage with a cloth canopy and lanterns below it.
+		_village_box(true,bezel,Vector3(0,0.253,0.31),Vector3(0.88,0.028,0.19),"#80565a",0.22)
+		for side in [-1.0,1.0]:
+			_village_box(true,bezel,Vector3(side*0.345,0.184,0.335),Vector3(0.041,0.054,0.041),"#ebb26b",0.0,true)
