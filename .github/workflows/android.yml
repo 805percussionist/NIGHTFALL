@@ -40,11 +40,14 @@ jobs:
           set -eux
           grep -q '^run/main_scene=' project.godot
           godot --headless --editor --import --path .
-          timeout 30s godot --headless --path . --script tests/test_hud.gd
-          timeout 30s godot --headless --path . --script tests/test_atmosphere.gd
+          for test in tests/test*.gd; do timeout 60s godot --headless --path . --script "$test"; done
           mkdir -p build
           godot --headless --path . --export-debug Android build/NIGHTFALL.apk
+          python3 tools/fix_android_manifest.py build/NIGHTFALL.apk build/repaired.apk
+          "$ANDROID_HOME/build-tools/35.0.1/zipalign" -P 16 -f 4 build/repaired.apk build/aligned.apk
+          "$ANDROID_HOME/build-tools/35.0.1/apksigner" sign --ks ~/.android/debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out build/NIGHTFALL.apk build/aligned.apk
           "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose build/NIGHTFALL.apk
+          "$ANDROID_HOME/build-tools/35.0.1/zipalign" -c -P 16 4 build/NIGHTFALL.apk
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging build/NIGHTFALL.apk
           sha256sum build/NIGHTFALL.apk > build/SHA256SUMS
       - uses: actions/upload-artifact@v4
