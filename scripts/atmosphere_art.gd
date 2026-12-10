@@ -30,8 +30,10 @@ func draw_sky(target: Node2D, air) -> void:
 	var time: float = air.elapsed
 	var dawn_seconds: float = air.dawn_elapsed
 	var morning_light := Dawn.light(dawn_seconds)
-	var skyline := Color("#563b52").lerp(Color("#91abb7"),morning_light)
-	var upper := Color("#29344d").lerp(Color("#466b85"),morning_light)
+	var peach := smoothstep(2.0,20.0,dawn_seconds)
+	var blue := smoothstep(22.0,Dawn.FULL_DAY,dawn_seconds)
+	var skyline := Color("#49344e").lerp(Color("#ff9b70"),peach).lerp(Color("#91abb7"),blue)
+	var upper := Color("#222943").lerp(Color("#75475e"),peach).lerp(Color("#466b85"),blue)
 	if air.in_siege:
 		skyline = Color("#cf674f").lerp(Color("#32354d"),n)
 		upper = Color("#53304b").lerp(Color("#1c223d"),n)
@@ -40,6 +42,7 @@ func draw_sky(target: Node2D, air) -> void:
 		var x := fposmod(float(i)*268+time*(5.0+float(i%3)) ,1830.0)-350.0
 		var y := 82.0+float(i*23%46)
 		var color := Color("#e78a80").lerp(Color("#6c688b"),n) if air.in_siege else Color("#d8c9bc")
+		if not air.in_siege: color = Color("#ac7490").lerp(Color("#ffd0a3"),peach).lerp(Color("#d8c9bc"),blue)
 		color.a = 0.31 if air.weather == 4 else 0.19
 		soft(target,CLOUD,Vector2(x,y),Vector2(310+float(i%3)*60,29+float(i%4)*4),color)
 	if air.in_siege and dusk > 0.07:
@@ -78,7 +81,9 @@ func draw_land(target: Node2D, air) -> void:
 	var n: float = air.night_amount
 	var time: float = air.elapsed
 	var dusk := sun_strength(air)
-	var base := Color(0.15,0.16,0.32,0.26*n)
+	var dawn_time: float = air.dawn_elapsed
+	var light := Dawn.light(dawn_time)
+	var base := Color(0.15,0.16,0.32,0.26*n) if air.in_siege else Color(0.25,0.14,0.32,0.25*(1.0-light))
 	target.draw_rect(VIEW,base)
 	if air.in_siege and dusk > 0.035:
 		for i in range(8):
@@ -88,7 +93,17 @@ func draw_land(target: Node2D, air) -> void:
 			var hue := Color("#ffb05c").lerp(Color("#f57555"),float(i%3)*0.22)
 			shaft(target,SUN+Vector2(-7+float(i%4)*5,13),end,12.0+float(i%4)*6,hue,strength)
 		soft(target,GLOW,Vector2(625,177),Vector2(510,129),Color(1,0.40,0.17,dusk*0.21))
+	if not air.in_siege and Dawn.disc_visible(dawn_time):
+		var lift := Dawn.rise(dawn_time)
+		var rim := smoothstep(Dawn.SUN_APPEARS,22.0,dawn_time)*(1.0-0.75*smoothstep(32.0,Dawn.FULL_DAY,dawn_time))
+		var origin := Vector2(643.0,lerpf(145.0,91.0,lift))
+		for i in range(6):
+			var drift := sin(time*0.24+float(i))*8.0
+			var end := Vector2(180.0+float(i)*104.0+drift,495.0+float(i%3)*35.0)
+			shaft(target,origin,end,15.0+float(i%3)*8.0,Color("#ffc480").lerp(Color("#fa9e76"),float(i%3)*0.3),0.15*rim)
+		soft(target,GLOW,Vector2(645,181),Vector2(485,124),Color(1.0,0.57,0.30,0.20*rim))
 	var fog := fog_opacity(air)
+	if not air.in_siege: fog = lerpf(0.118,0.031,light)
 	for i in range(23):
 		var far := i < 10
 		var x := fposmod(float(i)*167.0+time*(7.0+float(i%6)*2.1),1660.0)-305.0
@@ -100,7 +115,7 @@ func draw_land(target: Node2D, air) -> void:
 		soft(target,MIST if i%3 == 0 else CLOUD,Vector2(x,y),dims,color)
 	for i in range(LANTERNS.size()):
 		var flicker := .83+sin(time*2.8+float(i))*0.11+sin(time*5.8+float(i%3))*0.05
-		var lamp_strength := (0.12+float(air.night_amount)*0.45)*flicker
+		var lamp_strength := ((0.12+float(air.night_amount)*0.45) if air.in_siege else lerpf(0.43,0.09,light))*flicker
 		var at: Vector2 = LANTERNS[i]
 		soft(target,GLOW,at,Vector2(110,91),Color(1,0.54,0.21,lamp_strength))
 		var soft_core := Color(1.0,0.75,0.43,lamp_strength)

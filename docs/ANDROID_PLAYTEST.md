@@ -38,8 +38,9 @@ variation, not spammed per enemy. Credits: `assets/audio/CREDITS.md` and
 3D volumetrics. Final render/device listening has not happened.
 
 Dawn starts when entering preparation or after beating a wave. Music is audible
-at 0s, the sunrise appears from about 4s, and the cue reaches its normal mix
-around 13s. Players can deploy immediately; the shelter alarm still takes over.
+at 0s, the first sun rim appears from about 14s, birds gradually join
+from 27s, and the cue reaches its normal mix at 52s. Wind and valley fog thin
+out while rose-gold shafts give way to clear, cool daylight. Players can deploy immediately; the shelter alarm still takes over.
 The game ships with its existing original Lantern Day music. A debug build may
 load your own authorized Ogg Vorbis file at `user://licensed_dawn.ogg` at startup.
 The Suno Free audition is not bundled, downloaded or streamed by the game.

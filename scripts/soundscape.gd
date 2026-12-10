@@ -55,12 +55,12 @@ func make_player(key: String, loop: bool) -> AudioStreamPlayer:
 	return out
 
 func next_bird() -> void:
-	if night or suspended or muted or not Dawn.disc_visible(dawn_elapsed) or bird_order.is_empty(): return
+	if night or suspended or muted or dawn_elapsed < Dawn.BIRDS_ENTER or bird_order.is_empty(): return
 	var index := (bird_cursor+1)%bird_order.size()
 	bird_cursor = index
 	birds.stream = bird_order[index]
 	birds.pitch_scale = rng.randf_range(0.98,1.02)
-	birds.volume_db = -5.0
+	birds.volume_db = Dawn.bird_db(dawn_elapsed)
 	birds.play()
 
 func start_day() -> void:
@@ -79,6 +79,7 @@ func start_day() -> void:
 	if not muted:
 		day.volume_db = Dawn.cue_db(dawn_elapsed)
 		day.play()
+		if not fog.playing: fog.play()
 
 func start_siege() -> void:
 	night = true
@@ -109,7 +110,8 @@ func update_mix(delta: float, darkness: float, crowd: int) -> void:
 		if muted: return
 		day.volume_db = Dawn.cue_db(dawn_elapsed)
 		if not birds.playing: next_bird()
-		fog.volume_db = move_toward(fog.volume_db,SILENT,delta*20.0)
+		if birds.playing: birds.volume_db = Dawn.bird_db(dawn_elapsed)
+		fog.volume_db = move_toward(fog.volume_db,Dawn.wind_db(dawn_elapsed),delta*16.0)
 		if fog.volume_db <= SILENT and fog.playing: fog.stop()
 		return
 	if muted: return
