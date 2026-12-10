@@ -26,3 +26,13 @@ build before the backlog is reviewed. The new workflow provisions the
 Android SDK first. No successful Android export or phone playtest in this pass.
 Outstanding: final character art, finalized audio, visual/touch checks on a
 handset, full campaign balancing and remaining backlog verification.
+
+## Lighting and audio follow-up
+Daytime field recordings are muted at the alarm; no chirps play in combat.
+The first wave releases four actual pairs over about 65 seconds to carry the
+scene through the sunset. The sunset progresses through gold, violet and
+blue into night; grounded mist and warm lantern lighting replace the light
+shafts. Voice one-shots are sampled unpredictably with pitch and time
+variation, not spammed per enemy. Credits: `assets/audio/CREDITS.md` and
+`assets/weather/KENNEY-LICENSE.txt`. Light shafts are a layered 2D effect, not
+3D volumetrics. Final render/device listening has not happened.

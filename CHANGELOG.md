@@ -1,0 +1,12 @@
+# NIGHTFALL changelog
+
+## 2026-12-10
+### Verified source changes
+- [Field HUD and battlefield](https://github.com/805percussionist/NIGHTFALL/commit/21121359afb8653c3e05c587cb666242bf7610fb): added a bottom-center HUD, live field actions, preparation checkpoints, reports, a centered homestead and wave weather. First-wave source smoke passed.
+- This pass: added actual bird field recordings for daylight only, a shelter alarm at each deploy, original music and fog beds, four randomized groans and two screech variants. The first fight spans the longer sunset with new infected actually entering in groups, not an extra wait screen.
+- This pass: native 2D sunset shafts, clouds, layered fog, warm lantern pools, weather rain and ripples, windblown debris, embers, and low-intensity storm pulses. CC0 Kenney masks and audio attributions are bundled. No Suno Free-plan audio in game.
+
+### Backlog
+- **Approved / open:** Final directional infected sprite art and animation (assets need rights and hardware verification); commercial-eligible finished release music; on-device visual/audio mix and touch QA; full campaign pacing/balance; successful signed playtest export.
+- **Hold:** No APK until the approved backlog is reconciled and the build hold is lifted.
+- **Ideas:** Track ideas immediately; keep them separate from approved scope and verified commits.

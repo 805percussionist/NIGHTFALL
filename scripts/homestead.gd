@@ -1,6 +1,10 @@
 extends Node2D
 const Atmosphere = preload("res://scripts/battle_atmosphere.gd")
 var air := Atmosphere.new()
+const AtmosphereArt := preload("res://scripts/atmosphere_art.gd")
+var atmosphere_art := AtmosphereArt.new()
+const Soundscape = preload("res://scripts/soundscape.gd")
+var sound := Soundscape.new()
 var visual_clock := 0.0
 const Report = preload("res://scripts/after_action.gd")
 const HOME := Vector2(480,350)
@@ -38,6 +42,7 @@ var sparks: Array[Dictionary] = []
 @onready var camera = $Camera2D
 
 func _ready() -> void:
+	add_child(sound)
 	waves.wave_started.connect(_start)
 	waves.wave_completed.connect(_complete)
 	hud.command.connect(apply_command)
@@ -79,6 +84,7 @@ func apply_command(action: String) -> bool:
 			paused = false
 			has_save = not read_checkpoint().is_empty()
 			hud.show_cinematic(false)
+			sound.silence()
 			hud.show_page("title")
 		"primary", "deploy":
 			if waves.active and action == "primary":
@@ -87,6 +93,7 @@ func apply_command(action: String) -> bool:
 		"pause","close_pause":
 			if not waves.active or health <= 0: return false
 			paused = not paused
+			sound.set_suspended(paused)
 			hud.show_page("pause" if paused else "")
 		"heal":
 			if health >= 100 or not buy(15): return false
@@ -177,6 +184,7 @@ func reset_run(checkpoint: Dictionary) -> void:
 	tiers.assign(checkpoint.get("tiers",[0,0,0,0,1]))
 	jobs = checkpoint.get("jobs",{})
 	last_report = checkpoint.get("report",{})
+	sound.start_day()
 	hud.show_page("")
 
 func _start(_number: int, count: int) -> void:
@@ -185,6 +193,9 @@ func _start(_number: int, count: int) -> void:
 	pending = count
 	spawn_clock = 0.0
 	fire_clock = 0.0
+	sound.start_siege()
+	notice = "SHELTER ALARM  /  INCOMING HORDE"
+	notice_left = 5.0
 	hud.show_page("")
 
 func _complete(number: int, reward: int) -> void:
@@ -197,6 +208,7 @@ func _complete(number: int, reward: int) -> void:
 	last_report.health = health
 	last_report.wall = wall
 	save_checkpoint()
+	sound.start_day()
 	hud.show_page("report")
 	refresh()
 
@@ -218,6 +230,7 @@ func tick_jobs(delta: float) -> void:
 func _process(delta: float) -> void:
 	if on_title or paused or health <= 0: return
 	visual_clock += delta
+	sound.update_mix(delta,air.night_amount,enemies.size()+pending)
 	notice_left = maxf(0,notice_left-delta)
 	var location: Vector2 = POSTS[post]
 	survivor = survivor.move_toward(location,55*delta)
@@ -243,7 +256,9 @@ func tick_combat(delta: float) -> void:
 		var edge := pending%4
 		var kind := 2 if waves.wave%10 == 0 and pending == 1 else (1 if waves.wave >= 5 and pending%5 == 0 else 0)
 		pending -= 1
-		spawn_clock = maxf(0.38,0.95-waves.wave*0.012)
+		# The opening night releases four pairs; the final pair reaches the field
+		# after the sunset-to-night passage instead of clearing in a few seconds.
+		spawn_clock = (21.0 if pending%2 == 0 else 0.72) if waves.wave == 1 else maxf(0.75,2.7-waves.wave*0.03)
 		var origins := [Vector2(randf_range(350,610),80),Vector2(890,randf_range(230,465)),Vector2(randf_range(350,610),534),Vector2(70,randf_range(230,465))]
 		var toughness: float = (20.0+waves.wave*2.0)*(3.0 if kind == 2 else (0.7 if kind == 1 else 1.0))
 		enemies.append({"pos":origins[edge],"hp":toughness,"max":toughness,"kind":kind,"phase":randf()*TAU})
@@ -263,6 +278,7 @@ func tick_combat(delta: float) -> void:
 			stats.damage_received += damage_taken
 	if health <= 0:
 		say("The lanterns went out")
+		sound.silence()
 		if hud.cinematic: hud.show_cinematic(false)
 		hud.show_page("defeat")
 		refresh()
@@ -295,11 +311,11 @@ func refresh() -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(-1250,-650,3460,2100),Color("#172c33"))
-	air.sky(self)
+	atmosphere_art.draw_sky(self,air)
 	for rid in range(3):
 		var ridge := PackedVector2Array([Vector2(-600,450)])
 		for x in range(-600,1600,24):
-			ridge.append(Vector2(x,65+rid*42+sin(x*0.012+rid)*31+cos(x*0.026)*17))
+			ridge.append(Vector2(x,141+rid*42+sin(x*0.012+rid)*26+cos(x*0.026)*13))
 		ridge.append(Vector2(1600,450))
 		var ridge_color: Color = [Color("#504454"),Color("#3f3d4c"),Color("#293942")][rid]
 		draw_colored_polygon(ridge,ridge_color.lerp(Color("#161e34"),air.night_amount*0.55))
@@ -325,7 +341,7 @@ func _draw() -> void:
 	draw_house(HOME+Vector2(0,63),Vector2(230,141),camera.roof_visible,1)
 	draw_supply_cache(HOME+Vector2(-95,64),1.0)
 	draw_supply_cache(HOME+Vector2(99,62),0.92)
-	air.foreground(self)
+	atmosphere_art.draw_land(self,air)
 	for i in range(5):
 		if tiers[i] <= 0: continue
 		var p := HOME+Vector2(-92+i*46,55)

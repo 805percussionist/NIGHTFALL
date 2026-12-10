@@ -10,6 +10,8 @@ func run() -> void:
 	assert(game.get_node("HUD").tray == "title")
 	assert(game.apply_command("new_campaign"))
 	assert(game.cash == 160)
+	assert(game.sound.birds.stream != null)
+	assert(not game.sound.night)
 	assert(game.wall == 100)
 	assert(game.apply_command("fortify"))
 	assert(game.jobs.has(0))
@@ -17,7 +19,14 @@ func run() -> void:
 	assert(game.apply_command("deploy"))
 	assert(not game.apply_command("deploy"))
 	assert(game.air.label_text().begins_with("SUNSET"))
-	game.air.set_wave(3,true,28.0,28.0)
+	assert(game.sound.night)
+	assert(game.sound.alarm_count == 1)
+	assert(game.sound.effects.size() == 6)
+	for sample in game.sound.effects: assert(sample is AudioStreamOggVorbis)
+	game.sound.update_mix(9.0,0.65,6)
+	assert(game.sound.creature_count == 1)
+	assert(not game.sound.birds.playing)
+	game.air.set_wave(3,true,70.0,70.0)
 	assert(game.air.label_text() == "NIGHT  ·  LIGHT RAIN")
 	game.air.set_wave(4,false,0,0)
 	assert(game.air.label_text() == "DAYLIGHT  ·  CEDAR WIND")
@@ -44,11 +53,13 @@ func run() -> void:
 	assert(not game.get_node("HUD").cinematic)
 	assert(game.apply_command("new_campaign"))
 	assert(game.apply_command("deploy"))
-	for step in range(600):
+	for step in range(1150):
 		if not game.waves.active or game.health <= 0: break
 		game.tick_combat(0.1)
 	assert(game.health > 0)
 	assert(not game.waves.active)
+	assert(game.last_report.elapsed_seconds >= 64.0)
+	assert(not game.sound.night)
 	assert(game.last_report.kills == 8)
 	assert(game.last_report.earned == 35)
 	assert(game.cash == 195)
@@ -56,7 +67,10 @@ func run() -> void:
 	assert(game.read_checkpoint().wave == 1)
 	assert(game.get_node("HUD").readout.hp_bar.position.y > 400)
 	assert(game.get_node("HUD").readout.wall_bar.position.y > 400)
-	game.free()
+	game.sound.silence()
+	await create_timer(0.24).timeout
+	game.queue_free()
+	await process_frame
 	await process_frame
 	print("HUD smoke: controls, purchase, jobs, repair, pause, recap, cinematic, weather, fresh campaign and checkpoint passed")
 	quit()

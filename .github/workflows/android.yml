@@ -41,6 +41,7 @@ jobs:
           grep -q '^run/main_scene=' project.godot
           godot --headless --editor --import --path .
           timeout 30s godot --headless --path . --script tests/test_hud.gd
+          timeout 30s godot --headless --path . --script tests/test_atmosphere.gd
           mkdir -p build
           godot --headless --path . --export-debug Android build/NIGHTFALL.apk
           "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose build/NIGHTFALL.apk
