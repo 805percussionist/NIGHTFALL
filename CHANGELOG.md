@@ -10,7 +10,9 @@
 
 - Replaced the rejected vocal bank in the default mix. The new original After Dark bed is a seamless 24-second loop of wind and subtle deep bass; three distant groans enter after dusk. Screeches no longer play.
 
+- Playtest recovery: reset transient patrol, camera, visual, and combat state during new/continued campaigns; clamp checkpoint tiers and validate construction jobs/reports; enable ETC2 Android import and repair duplicate provider authorities before signing. Exact Godot 4.5.1 headless regression scripts returned success; Android package signature, alignment, ARM64 and manifest verified. Physical phone testing remains open.
+
 ### Backlog
 - **Approved / open:** Final directional infected sprite art and animation (assets need rights and hardware verification); commercial-eligible finished release music; on-device visual/audio mix and touch QA; full campaign pacing/balance; successful signed playtest export.
-- **Hold:** No APK until the approved backlog is reconciled and the build hold is lifted.
+- **Playtest:** User lifted the export hold for a debug build; outstanding release backlog and handset QA are not marked complete.
 - **Ideas:** Track ideas immediately; keep them separate from approved scope and verified commits.

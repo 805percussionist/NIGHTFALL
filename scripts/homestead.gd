@@ -72,6 +72,14 @@ func _ready() -> void:
 	hud.show_page("title")
 	refresh()
 
+func _exit_tree() -> void:
+	# Release bound callbacks before their owning scene leaves the tree.
+	turrets.on_crossing = Callable()
+	turrets.on_shot = Callable()
+	sound.silence()
+	tower_audio.silence()
+	event_audio.silence()
+
 func phase() -> String:
 	if on_title: return "Campaign standby"
 	if health <= 0: return "Homestead lost"
@@ -217,7 +225,7 @@ func apply_command(action: String) -> bool:
 			var duration := float(8+tiers[index]*5)
 			jobs[index] = {"left":duration,"duration":duration}
 			say("Construction started")
-	if result and not waves.active and not on_title and action in ["heal","repair","damage","rate","armor","fortify"] or (result and not waves.active and not on_title and action.begins_with("build_")):
+	if result and not waves.active and not on_title and (action in ["heal","repair","damage","rate","armor","fortify"] or action.begins_with("build_")):
 		save_checkpoint()
 	refresh()
 	return result
@@ -245,6 +253,20 @@ func reset_run(checkpoint: Dictionary) -> void:
 	event_audio.silence()
 	pending = 0
 	spent = 0
+	post = 1
+	survivor = POSTS[post]
+	patrol_clock = 0.0
+	visual_clock = 0.0
+	spawn_clock = 0.0
+	fire_clock = 0.0
+	flash = 0.0
+	shot = Vector2.ZERO
+	shot_from = Vector2.ZERO
+	notice = ""
+	notice_left = 0.0
+	shield_engaged = false
+	hud.show_cinematic(false)
+	camera.return_home()
 	stats.reset()
 	waves.active = false
 	waves.remaining = 0
@@ -255,9 +277,30 @@ func reset_run(checkpoint: Dictionary) -> void:
 	armor = clampf(float(checkpoint.get("armor",0.0)),0,0.64)
 	damage = maxf(1,float(checkpoint.get("damage",24.0)))
 	shot_interval = clampf(float(checkpoint.get("rate",0.42)),0.14,0.42)
-	tiers.assign(checkpoint.get("tiers",[0,0,0,0,1]))
-	jobs = checkpoint.get("jobs",{})
-	last_report = checkpoint.get("report",{})
+	tiers = [0,0,0,0,1]
+	var saved_tiers: Variant = checkpoint.get("tiers",[])
+	if saved_tiers is Array:
+		for i in range(mini(5,saved_tiers.size())):
+			if saved_tiers[i] is int or saved_tiers[i] is float:
+				tiers[i] = clampi(int(saved_tiers[i]),0,5)
+	jobs = {}
+	var saved_jobs: Variant = checkpoint.get("jobs",{})
+	if saved_jobs is Dictionary:
+		for raw_index in saved_jobs:
+			if not str(raw_index).is_valid_int(): continue
+			var i := int(raw_index)
+			if i < 0 or i >= tiers.size() or tiers[i] >= 5: continue
+			var job: Variant = saved_jobs[raw_index]
+			if not job is Dictionary: continue
+			var duration_value: Variant = job.get("duration",0.0)
+			var left_value: Variant = job.get("left",0.0)
+			if not (duration_value is int or duration_value is float) or not (left_value is int or left_value is float): continue
+			var duration := float(duration_value)
+			var left := float(left_value)
+			if not is_finite(duration) or not is_finite(left) or duration <= 0.0 or left <= 0.0: continue
+			jobs[i] = {"duration":minf(duration,60.0),"left":minf(left,minf(duration,60.0))}
+	var report: Variant = checkpoint.get("report",{})
+	last_report = report if report is Dictionary else {}
 	turrets.restore(checkpoint.get("turrets",{}),checkpoint.get("turret_finishes",[]))
 	turret_selected = 0
 	sound.start_day()
