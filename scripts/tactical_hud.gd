@@ -3,6 +3,8 @@ signal command(action: String)
 const TowerLanes := preload("res://scripts/tower_lanes.gd")
 const Defenses := preload("res://scripts/tower_defenses.gd")
 var tower_status: Label
+var tower_cap: Label
+var finish_status: Label
 var tower_pad_buttons: Array[Button] = []
 const GOLD := Color("#90d7f6")
 const WARNING := Color("#ffc183")
@@ -164,6 +166,7 @@ func _ready() -> void:
 	button(Rect2(190,172,158,50), "Cinematic", "cinema", cam)
 	_build_upgrade_console()
 	_build_turret_console()
+	_build_finish_console()
 
 	button(Rect2(18,398,142,45), "Upgrades", "kit")
 	button(Rect2(170,398,144,45), "Turrets", "turrets")
@@ -214,8 +217,37 @@ func _build_turret_console() -> void:
 		label(Rect2(14,21,375,17),Defenses.DESCRIPTIONS[kind],12,SOFT,row)
 		button(Rect2(401,0,155,42),"%d CR" % Defenses.PRICES[kind],"tower_fit_%d" % kind,row)
 	button(Rect2(17,277,200,40),"Upgrade turret","turret_upgrade",page_root)
-	label(Rect2(228,284,329,22),"3 tiers · infected cannot damage turrets",13,SOFT,page_root)
-	label(Rect2(228,302,339,17),"Turret models: vinish.dev · CC BY 4.0",11,SOFT,page_root)
+	button(Rect2(228,277,140,40),"Finishes","tower_finishes",page_root)
+	tower_cap = label(Rect2(382,277,173,21),"",12,GOLD,page_root)
+	label(Rect2(382,300,190,17),"Invulnerable mounts",11,SOFT,page_root)
+	label(Rect2(228,317,343,14),"Turret models: vinish.dev · CC BY 4.0",10,SOFT,page_root)
+
+func _build_finish_console() -> void:
+	var panel := page("tower_finishes","Turret finishes")
+	finish_status = label(Rect2(18,53,548,21),"",14,GOLD,panel)
+	for finish in range(Defenses.FINISH_NAMES.size()):
+		var row := slab(Rect2(17,85+finish*54,556,48),panel)
+		var swatch := ColorRect.new()
+		swatch.color = Defenses.FINISH_COLORS[finish]
+		swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		place(swatch,Rect2(13,12,20,23),row)
+		label(Rect2(45,3,255,23),Defenses.FINISH_NAMES[finish],16,WHITE,row)
+		label(Rect2(45,26,319,17),Defenses.FINISH_DETAILS[finish],12,SOFT,row)
+		button(Rect2(397,0,159,48),"","tower_finish_%d" % finish,row)
+	label(Rect2(18,270,549,40),"Appearance only. One purchase unlocks the finish for each pad on this run.",13,SOFT,panel)
+
+func _sync_finish_console(data: Dictionary) -> void:
+	var selected: int = data.turret_selected
+	var state: Dictionary = data.turret_slots.get(selected,{})
+	var blocked: bool = data.active or data.paused or data.over or state.is_empty()
+	finish_status.text = "%s / %s" % [TowerLanes.PAD_TAGS[selected],Defenses.NAMES[state.type] if not state.is_empty() else "Place a turret first"]
+	for finish in range(Defenses.FINISH_NAMES.size()):
+		var control: Button = tools["tower_finish_%d" % finish]
+		var equipped: bool = not state.is_empty() and finish == int(state.finish)
+		var owned: bool = data.turret_finishes.has(finish)
+		var price: int = Defenses.FINISH_PRICE[finish]
+		control.text = "EQUIPPED" if equipped else ("Equip" if owned else "%d CR · unlock" % price)
+		control.disabled = blocked or equipped or (not owned and int(data.cash) < price)
 
 func _sync_turret_console(data: Dictionary) -> void:
 	var occupied: Dictionary = data.turret_slots
@@ -238,6 +270,9 @@ func _sync_turret_console(data: Dictionary) -> void:
 	var price: int = data.turret_price
 	upgrade.text = "Upgrade · %d CR" % price if price >= 0 else ("MAXED" if occupied.has(selected) else "Upgrade turret")
 	upgrade.disabled = blocked or price < 0 or price > int(data.cash)
+	tools.tower_finishes.disabled = not occupied.has(selected)
+	tower_cap.text = Defenses.CAP_NAMES[occupied[selected].type] if occupied.has(selected) else "Tier 3 unlocks a trait"
+	if occupied.has(selected): tower_cap.tooltip_text = Defenses.CAP_DETAILS[occupied[selected].type]
 
 func _build_upgrade_console() -> void:
 	var kit := page("kit", "Field upgrades")
@@ -311,6 +346,8 @@ func sync(data: Dictionary) -> void:
 	readout.right_two.text = "%d ELIMINATED   ·   %02d:%02d" % [data.kills,int(data.time)/60,int(data.time)%60] if data.active else data.weather
 	if tray == "turrets":
 		_sync_turret_console(data)
+	if tray == "tower_finishes":
+		_sync_finish_console(data)
 	tools.turrets.text = "Turrets · %d" % data.turret_slots.size()
 	tools.turrets.disabled = data.over or data.paused
 	if tray == "kit":
