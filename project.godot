@@ -1,6 +1,7 @@
 config_version=5
 
 [application]
+run/main_scene="res://scenes/homestead.tscn"
 config/name="NIGHTFALL"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 
