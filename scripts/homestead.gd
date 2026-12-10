@@ -41,7 +41,8 @@ var fire_clock := 0.0
 var shot := Vector2.ZERO
 var flash := 0.0
 var shot_from := Vector2.ZERO
-var sparks: Array[Dictionary] = []
+const CombatEffects := preload("res://scripts/combat_effects.gd")
+var combat_effects := CombatEffects.new()
 @onready var waves = $Waves
 @onready var hud = $HUD
 @onready var camera = $Camera2D
@@ -174,7 +175,7 @@ func reset_run(checkpoint: Dictionary) -> void:
 	paused = false
 	enemies.clear()
 	infected_falls.clear()
-	sparks.clear()
+	combat_effects.active.clear()
 	pending = 0
 	spent = 0
 	stats.reset()
@@ -248,10 +249,7 @@ func _process(delta: float) -> void:
 	if waves.active: tick_combat(delta)
 	else: age_infected_falls(delta)
 	flash = maxf(0,flash-delta)
-	for i in range(sparks.size()-1,-1,-1):
-		sparks[i].left -= delta
-		sparks[i].pos += sparks[i].speed*delta
-		if sparks[i].left <= 0: sparks.remove_at(i)
+	combat_effects.tick(delta)
 	refresh()
 	queue_redraw()
 
@@ -285,7 +283,9 @@ func tick_combat(delta: float) -> void:
 			enemy.pos = pos.move_toward(target,delta*(33+waves.wave)*(1.7 if kind == 1 else (0.65 if kind == 2 else 1.0)))
 		elif wall > 0:
 			wall = maxf(0,wall-delta*(10 if kind == 2 else 3))
-			if wall <= 0: say("Perimeter breached")
+			if wall <= 0:
+				combat_effects.emit(target,HOME-target,true)
+				say("Perimeter breached")
 		else:
 			var damage_taken := delta*(14 if kind == 2 else 4)*(1.0-armor)
 			health = maxf(0,health-damage_taken)
@@ -316,9 +316,7 @@ func tick_combat(delta: float) -> void:
 	stats.damage_dealt += minf(power,enemies[nearest].hp)
 	enemies[nearest].hp -= power
 	InfectedArt.strike(enemies[nearest],Vector2(enemies[nearest].pos)-survivor)
-	for i in range(5):
-		if sparks.size() < 80:
-			sparks.append({"pos":shot,"left":0.18+randf()*0.2,"speed":Vector2.from_angle(randf()*TAU)*randf_range(18,80)})
+	combat_effects.emit(shot,shot-shot_from)
 	if enemies[nearest].hp <= 0:
 		var falling: Dictionary = enemies[nearest]
 		infected_falls.append({"pos":falling.pos,"kind":falling.kind,"facing":falling.facing,"kick":falling.kick,"age":0.0})
@@ -362,8 +360,7 @@ func _draw() -> void:
 	if flash > 0:
 		draw_line(shot_from,shot,Color("#ffc980"),2.1)
 		draw_circle(shot_from,6.0,Color("#ffe2a8"))
-	for spark in sparks:
-		draw_circle(spark.pos,2.0,Color(1,0.54,0.31,minf(1.0,spark.left*4)))
+	combat_effects.draw(self)
 
 func sprite_body(p: Vector2, s: float, cloth: Color, stride: float, friendly: bool) -> void:
 	draw_circle(p+Vector2(0,1),7*s,Color("#142025"))
