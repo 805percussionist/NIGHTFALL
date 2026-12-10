@@ -185,6 +185,7 @@ func _ready() -> void:
 	tools.close_title.hide()
 	label(Rect2(21,77,535,47),"Fifty nights. One mountain village.",24,WHITE,start)
 	label(Rect2(21,132,535,39),"Hold the perimeter and keep the homestead standing.",16,SOFT,start)
+	label(Rect2(21,180,535,29),"Additional infected: vinish.dev · CC BY 4.0 · adapted",14,SOFT,start)
 	button(Rect2(21,228,230,56),"New campaign","new_campaign",start)
 	button(Rect2(271,228,230,56),"Continue checkpoint","continue",start)
 	var lost := page("defeat", "The lanterns went out")

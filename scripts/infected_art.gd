@@ -2,6 +2,10 @@ extends RefCounted
 ## Sprite-only presentation: bounded atlas, no per-infected nodes or updates to combat math.
 const ATLAS := preload("res://assets/infected/infected_atlas.png")
 const CELL := Vector2(72,72)
+const REUSE_ATLAS := preload("res://assets/infected/vinish_infected_atlas.webp")
+const REUSE_CELL := Vector2(96,96)
+enum VisualSkin { LEGACY = -1, WOMAN, RUNNER, STALKER, WRAITH }
+const SKIN_NAME := {VisualSkin.STALKER:"Blind Stalker",VisualSkin.WRAITH:"Antler Wraith"}
 const HIT_TIME := 0.23
 const FALL_TIME := 0.74
 const ATTACK_HZ := [1.3,1.8,0.92]
@@ -11,8 +15,20 @@ const HIT_SHIFT := [4.8,6.4,2.6]
 const BAR_RISE := [45.0,45.0,57.0]
 const HEALTH_COLORS := [Color("#e1a788"),Color("#f18b83"),Color("#ffc376")]
 
-static func create(at: Vector2, toughness: float, kind: int, seed_phase: float) -> Dictionary:
-	return {"pos":at,"hp":toughness,"max":toughness,"kind":kind,"phase":seed_phase,
+static func look_for(kind: int, wave: int, spawn_index: int) -> int:
+	# Appearance only. A monster can only occupy the already-authored boss slot.
+	if kind == 2:
+		if wave == 20 or wave == 40: return VisualSkin.STALKER
+		if wave == 30 or wave == 50: return VisualSkin.WRAITH
+		return VisualSkin.LEGACY
+	if kind == 0 and spawn_index % 3 == 1:
+		return VisualSkin.WOMAN
+	if kind == 1 and spawn_index % 3 != 0:
+		return VisualSkin.RUNNER
+	return VisualSkin.LEGACY
+
+static func create(at: Vector2, toughness: float, kind: int, seed_phase: float, skin: int = VisualSkin.LEGACY) -> Dictionary:
+	return {"pos":at,"hp":toughness,"max":toughness,"kind":kind,"skin":skin,"phase":seed_phase,
 		"facing":1.0,"gait":0.0,"attack":0.0,"attacking":false,"hit":0.0,"kick":Vector2.ZERO}
 
 static func animate(enemy: Dictionary, direction: Vector2, moving: bool, delta: float) -> void:
@@ -46,6 +62,18 @@ static func draw_atlas(target: Node2D, pos: Vector2, kind: int, facing: float, f
 		Rect2(Vector2(frame*CELL.x,kind*CELL.y),CELL),tint,false,true)
 	target.draw_set_transform(Vector2.ZERO)
 
+static func _draw_reused(target: Node2D, pos: Vector2, skin: int, facing: float, frame: int, tint: Color) -> void:
+	target.draw_set_transform(pos,0.0,Vector2(facing,1))
+	target.draw_texture_rect_region(REUSE_ATLAS,Rect2(Vector2(-48,-69),REUSE_CELL),
+		Rect2(Vector2(frame*REUSE_CELL.x,skin*REUSE_CELL.y),REUSE_CELL),tint,false,true)
+	target.draw_set_transform(Vector2.ZERO)
+
+static func _draw_creature(target: Node2D, pos: Vector2, kind: int, skin: int, facing: float, frame: int, tint: Color) -> void:
+	if skin >= VisualSkin.WOMAN and skin <= VisualSkin.WRAITH:
+		_draw_reused(target,pos,skin,facing,frame,tint)
+	else:
+		draw_atlas(target,pos,kind,facing,frame,tint)
+
 static func draw_enemy(target: Node2D, enemy: Dictionary) -> void:
 	var kind: int = enemy.kind
 	var p: Vector2 = enemy.pos
@@ -59,8 +87,9 @@ static func draw_enemy(target: Node2D, enemy: Dictionary) -> void:
 	target.draw_set_transform(Vector2.ZERO)
 	# Only the few frames after impact brighten; no weapon or gameplay stun is implied.
 	var tint := Color(1.0+rel*0.28,1.0+rel*0.20,1.0+rel*0.16,alpha)
-	draw_atlas(target,p+shift,kind,float(enemy.facing),frame_for(enemy),tint)
-	var rise: float = BAR_RISE[kind]
+	var skin := int(enemy.get("skin",VisualSkin.LEGACY))
+	_draw_creature(target,p+shift,kind,skin,float(enemy.facing),frame_for(enemy),tint)
+	var rise: float = 66.0 if skin == VisualSkin.WRAITH else (60.0 if skin == VisualSkin.STALKER else BAR_RISE[kind])
 	var a := p+Vector2(-width,-rise)
 	var max_hp := maxf(1.0,float(enemy.max))
 	var ratio := clampf(float(enemy.hp)/max_hp,0.0,1.0)
@@ -74,4 +103,4 @@ static func draw_fall(target: Node2D, entry: Dictionary) -> void:
 	var p: Vector2 = entry.pos+kick*pace
 	var frame := 10 if u < 0.22 else (11 if u < 0.48 else 12)
 	var opacity := 1.0-smoothstep(0.45,1.0,u)
-	draw_atlas(target,p,entry.kind,entry.facing,frame,Color(0.94,0.89,0.84,opacity))
+	_draw_creature(target,p,entry.kind,int(entry.get("skin",VisualSkin.LEGACY)),entry.facing,frame,Color(0.94,0.89,0.84,opacity))

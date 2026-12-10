@@ -25,4 +25,7 @@ Count only a unique implemented change with an acceptance check and a verified c
 
 | 016 | Field-event sound pack | Ten volume-balanced cues for repairs, placements, ranks, arrivals, Prism crossings, shield contact, eliminations and losses. | All ten files and real event bindings; mute, cooldown and two-voice priority tested. | This commit |
 
+| 017 | Uploaded walker and runner art | Exact Vinish rigs baked into an overhead sheet for more varied melee silhouettes. | Animated selection, imported atlas, and existing lane checks passed. | This commit |
+| 018 | Blind Stalker and Antler Wraith looks | Existing high-wave bosses gain distinct animated readings without introducing new attacks. | Boss slot gating, same damage and route, fall visuals and cue coexistence tested. | This commit |
+
 Next results go here; update the count only after source verification. Do not pad the list to meet a number.

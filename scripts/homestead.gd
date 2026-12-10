@@ -346,10 +346,11 @@ func tick_combat(delta: float) -> void:
 	if pending > 0 and spawn_clock <= 0 and enemies.size() < 24:
 		var edge := pending%4
 		var kind := 2 if waves.wave%10 == 0 and pending == 1 else (1 if waves.wave >= 5 and pending%5 == 0 else 0)
+		var skin := InfectedArt.look_for(kind,waves.wave,6+waves.wave*2-pending)
 		pending -= 1
 		spawn_clock = waves.next_spawn_delay(pending)
 		var toughness: float = (20.0+waves.wave*2.0)*(3.0 if kind == 2 else (0.7 if kind == 1 else 1.0))
-		var enemy := InfectedArt.create(TowerLanes.path(edge)[0],toughness,kind,randf()*TAU)
+		var enemy := InfectedArt.create(TowerLanes.path(edge)[0],toughness,kind,randf()*TAU,skin)
 		TowerLanes.begin(enemy,edge)
 		enemies.append(enemy)
 		if kind == 1: _field_sound("turbo")
@@ -417,7 +418,7 @@ func _damage_infected(enemy: Dictionary, amount: float, origin: Vector2, spark: 
 	InfectedArt.strike(enemy,at-origin)
 	if spark: combat_effects.emit(at-Vector2(0,27),at-origin)
 	if enemy.hp <= 0:
-		infected_falls.append({"pos":enemy.pos,"kind":enemy.kind,"facing":enemy.facing,"kick":enemy.kick,"age":0.0})
+		infected_falls.append({"pos":enemy.pos,"kind":enemy.kind,"skin":enemy.get("skin",InfectedArt.VisualSkin.LEGACY),"facing":enemy.facing,"kick":enemy.kick,"age":0.0})
 		if infected_falls.size() > MAX_INFECTED_FALLS: infected_falls.pop_front()
 		enemies.remove_at(index)
 		stats.kills += 1
@@ -430,7 +431,9 @@ func _field_sound(key: String) -> bool:
 func refresh() -> void:
 	var next: int = mini(50, waves.wave+1)
 	air.set_wave(waves.wave if waves.active else next,waves.active,stats.elapsed,visual_clock,sound.dawn_elapsed)
-	var threat := "%d infected remaining" % waves.remaining if waves.active else ("Thick-skin due" if next%10 == 0 else ("Walkers and runners" if next >= 5 else "Walkers expected"))
+	var boss_look := InfectedArt.look_for(2,next,0)
+	var boss_name: String = InfectedArt.SKIN_NAME.get(boss_look,"Thick-skin")
+	var threat := "%d infected remaining" % waves.remaining if waves.active else ("%s due" % boss_name if next%10 == 0 else ("Walkers and runners" if next >= 5 else "Walkers expected"))
 	hud.sync({"wave":waves.wave if waves.active or waves.wave >= 50 else next,"upcoming":next,"phase":phase(),"threat":threat,"health":health,"wall":wall,"cash":cash,"damage":damage,"armor":armor,"post":post+1,"has_save":has_save,"notice":notice if notice_left > 0 else "","active":waves.active,"paused":paused,"over":health <= 0,"won":waves.wave >= 50 and not waves.active,"roof":camera.roof_visible,"tiers":tiers,"jobs":jobs,"report":last_report,"rate":shot_interval,"kills":stats.kills,"time":stats.elapsed,"weather":air.label_text(),"pending":pending,"live":enemies.size(),"turret_slots":turrets.slots,"turret_selected":turret_selected,"turret_price":turrets.upgrade_price(turret_selected),"turret_finishes":turrets.owned_finishes})
 
 func _draw() -> void:
