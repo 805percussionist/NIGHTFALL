@@ -14,6 +14,8 @@ var on_title := true
 var has_save := false
 var stats = Report.new()
 var enemies: Array[Dictionary] = []
+const WorldArt := preload("res://scripts/world_art.gd")
+var world_art := WorldArt.new()
 const InfectedArt := preload("res://scripts/infected_art.gd")
 const MAX_INFECTED_FALLS := 14
 var infected_falls: Array[Dictionary] = []
@@ -337,39 +339,16 @@ func _draw() -> void:
 		ridge.append(Vector2(1600,450))
 		var ridge_color: Color = [Color("#504454"),Color("#3f3d4c"),Color("#293942")][rid]
 		draw_colored_polygon(ridge,ridge_color.lerp(Color("#161e34"),air.night_amount*0.55))
-	draw_colored_polygon(PackedVector2Array([Vector2(432,144),Vector2(528,144),Vector2(900,650),Vector2(60,650)]),Color("#3d4948"))
-	for i in range(33):
-		var t := float(i)/33.0
-		var y := 150+t*t*505
-		var span := 47.0+t*t*360.0
-		draw_line(Vector2(480-span,y),Vector2(480+span,y+2),Color("#4c5550"),0.7+t)
-	for side in [-1,1]:
-		for i in range(6):
-			var t := float(i+1)/6.0
-			var pos := Vector2(480+side*(97+t*t*250),145+t*t*337)
-			var width := 25+t*70
-			var height := 19+t*54
-			draw_house(pos,Vector2(width,height), true, i%3)
-	for i in range(32):
-		var side := -1 if i%2 == 0 else 1
-		var base := Vector2(480+side*(228+i*53%299),116+i*37%424)
-		draw_cedar(base,18.0+i*9%34)
-		if i%4 == 0:
-			draw_supply_cache(base+Vector2(-12,5),0.7)
-	draw_house(HOME+Vector2(0,63),Vector2(230,141),camera.roof_visible,1)
-	draw_supply_cache(HOME+Vector2(-95,64),1.0)
-	draw_supply_cache(HOME+Vector2(99,62),0.92)
+	world_art.draw_road(self)
+	world_art.draw_village(self,camera.roof_visible)
+	world_art.draw_compound(self,HOME,camera.roof_visible,air.night_amount)
 	atmosphere_art.draw_land(self,air)
 	for i in range(5):
 		if tiers[i] <= 0: continue
 		var p := HOME+Vector2(-92+i*46,55)
 		for j in range(tiers[i]):
 			draw_rect(Rect2(p+Vector2(j*4,0),Vector2(3,10)),Color("#e4ae6d"))
-	if wall > 0:
-		for i in range(32):
-			var a := i*TAU/32.0
-			var p := HOME+Vector2(cos(a)*165,sin(a)*104)
-			draw_circle(p,3.9,Color("#a29476"))
+	world_art.draw_perimeter(self,HOME,wall)
 	for entry in infected_falls:
 		InfectedArt.draw_fall(self,entry)
 	for enemy in enemies:
@@ -381,21 +360,6 @@ func _draw() -> void:
 	for spark in sparks:
 		draw_circle(spark.pos,2.0,Color(1,0.54,0.31,minf(1.0,spark.left*4)))
 
-func draw_cedar(base: Vector2, height: float) -> void:
-	draw_line(base,base-Vector2(0,height*0.8),Color("#443a34"),2.1)
-	for i in range(3):
-		var y := height*(0.3+0.17*i)
-		var spread := height*(0.31-i*0.06)
-		draw_colored_polygon(PackedVector2Array([base+Vector2(-spread,-y+3),base+Vector2(0,-y-height*0.42),base+Vector2(spread,-y+1)]), Color("#233744").lerp(Color("#182534"),air.night_amount).lightened(i*0.04))
-
-func draw_supply_cache(base: Vector2, factor: float) -> void:
-	for i in range(3):
-		var p := base+Vector2(i*11,-1 if i%2 == 0 else 2)*factor
-		var size := Vector2(12,10)*factor
-		draw_rect(Rect2(p-size,size),Color("#635447"))
-		draw_rect(Rect2(p-size,size),Color("#322b28"),false,1)
-		draw_line(p-Vector2(11,3)*factor,p-Vector2(3,9)*factor,Color("#8d7358"),1.25)
-
 func sprite_body(p: Vector2, s: float, cloth: Color, stride: float, friendly: bool) -> void:
 	draw_circle(p+Vector2(0,1),7*s,Color("#142025"))
 	draw_line(p+Vector2(-3,-11)*s,p+Vector2(-5+stride,1)*s,Color("#293239"),4.0*s)
@@ -404,31 +368,3 @@ func sprite_body(p: Vector2, s: float, cloth: Color, stride: float, friendly: bo
 	draw_circle(p+Vector2(0,-27)*s,5.3*s,Color("#c6ae87") if friendly else Color("#a4ab91"))
 	draw_line(p+Vector2(-7,-20)*s,p+Vector2(-11,-12+stride)*s,cloth.darkened(0.22),3.4*s)
 	draw_line(p+Vector2(7,-20)*s,p+Vector2(11,-12-stride)*s,cloth.lightened(0.1),3.4*s)
-
-func draw_house(p: Vector2, spec: Vector2, roof: bool, palette: int) -> void:
-	var x := spec.x*0.5
-	var y := spec.y
-	var timber: Color = [Color("#564b45"),Color("#745740"),Color("#706864")][palette]
-	draw_rect(Rect2(p-Vector2(x,y*0.5),Vector2(spec.x,y*0.5)),timber)
-	for n in range(7):
-		var kx := p.x-x+(n+0.5)*spec.x/7.0
-		draw_line(Vector2(kx,p.y-y*0.46),Vector2(kx,p.y),timber.darkened(0.36),maxf(1.0,spec.x/62))
-		if n%3 == 1:
-			var gl := Vector2(kx,p.y-y*0.23)
-			var w := maxf(3.0,spec.x*0.054)
-			for rr in range(4,0,-1):
-				draw_circle(gl,w*rr*0.55,Color(1,0.62,0.25,0.06))
-			draw_rect(Rect2(gl-Vector2(w*0.5,w),Vector2(w,w*1.5)),Color("#fbc48b"))
-	if roof:
-		var a := p-Vector2(x*1.08,y*0.43)
-		var b := p+Vector2(x*1.08,-y*0.43)
-		var c := p+Vector2(x*0.70,-y)
-		var d := p+Vector2(-x*0.70,-y)
-		draw_colored_polygon(PackedVector2Array([a,b,c,d]),Color("#232d36"))
-		for line_i in range(8):
-			var k := float(line_i)/8.0
-			draw_line(a.lerp(d,k),b.lerp(c,k),Color("#45525b"),1.0)
-		draw_line(a,b,Color("#111c25"),3.0)
-	else:
-		draw_rect(Rect2(p+Vector2(-x,-y*0.88),Vector2(spec.x,y*0.48)),timber.lightened(0.1))
-		draw_rect(Rect2(p+Vector2(-x*0.66,-y*0.78),Vector2(x*0.58,y*0.25)),Color("#44342e"))
