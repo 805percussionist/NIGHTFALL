@@ -16,6 +16,8 @@ var stats = Report.new()
 var enemies: Array[Dictionary] = []
 const WorldArt := preload("res://scripts/world_art.gd")
 var world_art := WorldArt.new()
+const CompoundMeshes := preload("res://scripts/compound_meshes.gd")
+var compound_meshes := CompoundMeshes.new()
 const InfectedArt := preload("res://scripts/infected_art.gd")
 const MAX_INFECTED_FALLS := 14
 var infected_falls: Array[Dictionary] = []
@@ -49,6 +51,7 @@ var combat_effects := CombatEffects.new()
 
 func _ready() -> void:
 	add_child(sound)
+	add_child(compound_meshes)
 	waves.wave_started.connect(_start)
 	waves.wave_completed.connect(_complete)
 	hud.command.connect(apply_command)
@@ -235,6 +238,9 @@ func tick_jobs(delta: float) -> void:
 		say("%s tier %d completed" % [hud.TITLES[i],tiers[i]])
 
 func _process(delta: float) -> void:
+	var area := get_canvas_transform().affine_inverse() * get_viewport_rect()
+	compound_meshes.sync(area, air.night_amount, camera.roof_visible, wall)
+	if on_title or paused or health <= 0: queue_redraw()
 	if on_title or paused or health <= 0: return
 	visual_clock += delta
 	sound.update_mix(delta,air.night_amount,enemies.size()+pending)
@@ -344,14 +350,17 @@ func _draw() -> void:
 	world_art.draw_landscape(self,air.night_amount)
 	world_art.draw_road(self)
 	world_art.draw_village(self,camera.roof_visible)
-	world_art.draw_compound(self,HOME,camera.roof_visible,air.night_amount)
+	var mesh_layer := compound_meshes.render_on(self)
+	if not mesh_layer:
+		world_art.draw_compound(self,HOME,camera.roof_visible,air.night_amount)
 	atmosphere_art.draw_land(self,air)
 	for i in range(5):
 		if tiers[i] <= 0: continue
 		var p := HOME+Vector2(-92+i*46,55)
 		for j in range(tiers[i]):
 			draw_rect(Rect2(p+Vector2(j*4,0),Vector2(3,10)),Color("#e4ae6d"))
-	world_art.draw_perimeter(self,HOME,wall)
+	if not mesh_layer:
+		world_art.draw_perimeter(self,HOME,wall)
 	for entry in infected_falls:
 		InfectedArt.draw_fall(self,entry)
 	for enemy in enemies:

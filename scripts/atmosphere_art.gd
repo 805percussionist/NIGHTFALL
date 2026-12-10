@@ -1,6 +1,7 @@
 extends RefCounted
 ## Native Godot 2D atmospheric depth: world-space textures and vertex-colored shafts.
 ## No framebuffer processing, expensive volumetric shader, flash-white, or RNG in the render loop.
+const Flip := preload("res://scripts/unity_flipbooks.gd")
 const Dawn := preload("res://scripts/dawn_timing.gd")
 const CLOUD = preload("res://assets/weather/smoke_01.png")
 const MIST = preload("res://assets/weather/smoke_05.png")
@@ -38,13 +39,14 @@ func draw_sky(target: Node2D, air) -> void:
 		skyline = Color("#cf674f").lerp(Color("#32354d"),n)
 		upper = Color("#53304b").lerp(Color("#1c223d"),n)
 	target.draw_polygon(PackedVector2Array([Vector2(-1400,-620),Vector2(2300,-620),Vector2(2300,163),Vector2(-1400,163)]),PackedColorArray([upper,upper,skyline,skyline]))
-	for i in range(7):
+	for i in range(6):
 		var x := fposmod(float(i)*268+time*(5.0+float(i%3)) ,1830.0)-350.0
 		var y := 82.0+float(i*23%46)
 		var color := Color("#e78a80").lerp(Color("#6c688b"),n) if air.in_siege else Color("#d8c9bc")
 		if not air.in_siege: color = Color("#ac7490").lerp(Color("#ffd0a3"),peach).lerp(Color("#d8c9bc"),blue)
-		color.a = 0.31 if air.weather == 4 else 0.19
-		soft(target,CLOUD,Vector2(x,y),Vector2(310+float(i%3)*60,29+float(i%4)*4),color)
+		color.a = 0.40 if air.weather == 4 else 0.29
+		Flip.draw_loop(target,Flip.Clip.CLOUD_1 + i%4,time*(0.08+float(i%4)*0.014)+i*0.19,
+			Vector2(x,y),Vector2(310+float(i%3)*60,57+float(i%4)*4),color)
 	if air.in_siege and dusk > 0.07:
 		var core := SUN + Vector2(0,18*n)
 		soft(target,GLOW,core,Vector2(215,127),Color(1.0,0.53,0.27,dusk*0.68))
@@ -104,7 +106,7 @@ func draw_land(target: Node2D, air) -> void:
 		soft(target,GLOW,Vector2(645,181),Vector2(485,124),Color(1.0,0.57,0.30,0.20*rim))
 	var fog := fog_opacity(air)
 	if not air.in_siege: fog = lerpf(0.118,0.031,light)
-	for i in range(23):
+	for i in range(16):
 		var far := i < 10
 		var x := fposmod(float(i)*167.0+time*(7.0+float(i%6)*2.1),1660.0)-305.0
 		var y := 177.0+float(i*19%124) if far else 307.0+float(i*67%246)
@@ -113,13 +115,21 @@ func draw_land(target: Node2D, air) -> void:
 		var color := Color("#dfa2a2").lerp(Color("#b0b8e0"),n)
 		color.a = fog*fade
 		soft(target,MIST if i%3 == 0 else CLOUD,Vector2(x,y),dims,color)
+	draw_animated_mist(target,air,fog)
 	for i in range(LANTERNS.size()):
 		var flicker := .83+sin(time*2.8+float(i))*0.11+sin(time*5.8+float(i%3))*0.05
 		var lamp_strength := ((0.12+float(air.night_amount)*0.45) if air.in_siege else lerpf(0.43,0.09,light))*flicker
 		var at: Vector2 = LANTERNS[i]
 		soft(target,GLOW,at,Vector2(110,91),Color(1,0.54,0.21,lamp_strength))
 		var soft_core := Color(1.0,0.75,0.43,lamp_strength)
-		target.draw_circle(at,2.8,soft_core,true,-1,true)
+		target.draw_circle(at,2.2,soft_core,true,-1,true)
+		var wick := Flip.Clip.HEARTH if i == 1 else Flip.Clip.LANTERN
+		Flip.draw_loop(target,wick,time*(0.72+float(i%3)*0.09)+float(i)*0.33,at-Vector2(0.0,3.6),
+			Vector2(15.0,21.0) if i == 1 else Vector2(12.0,16.0),
+			Color(1.0,0.75 if i == 1 else 0.88,0.42 if i == 1 else 0.69,lamp_strength*1.47))
+	# One faint, thinning thread above the home, never across the combat lane.
+	Flip.draw_loop(target,Flip.Clip.CHIMNEY_SMOKE,time*0.28,Vector2(435.0+sin(time*0.39)*6.0,306.0),
+		Vector2(41.0,55.0),Color(0.78,0.79,0.87,0.13+n*0.09))
 	if not air.in_siege: return
 	if air.weather == 2 or air.weather == 4:
 		draw_rain(target,air)
@@ -127,6 +137,24 @@ func draw_land(target: Node2D, air) -> void:
 		draw_wind(target,air)
 	elif air.weather == 0:
 		draw_embers(target,air)
+
+func draw_animated_mist(target: Node2D, air, fog: float) -> void:
+	var time: float = air.elapsed
+	var n: float = air.night_amount
+	var haze := Color("#e4b7ae").lerp(Color("#b8c7e7"),n)
+	# Stay out of the live fighting area. Ridges and roadside verges only.
+	for i in range(6):
+		var at: Vector2
+		var size: Vector2
+		if i < 3:
+			at = Vector2(164.0+float(i)*308.0+sin(time*0.11+float(i))*48.0,182.0+float(i%2)*22.0)
+			size = Vector2(280.0,49.0)
+		else:
+			at = Vector2(([154.0,809.0,760.0][i-3] as float)+sin(time*0.16+float(i))*18.0,([422.0,395.0,493.0][i-3] as float))
+			size = Vector2(200.0,48.0)
+		var clip := Flip.Clip.RIDGE_MIST if i < 3 else Flip.Clip.VERGE_MIST
+		var opacity := minf(0.27,fog*(1.85 if i < 3 else 1.57))
+		Flip.draw_loop(target,clip,time*(0.13+float(i%3)*0.018)+float(i)*0.31,at,size,Color(haze,opacity))
 
 func draw_rain(target: Node2D, air) -> void:
 	var heavy: bool = air.weather == 4

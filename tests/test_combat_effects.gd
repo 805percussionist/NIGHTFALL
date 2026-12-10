@@ -4,9 +4,16 @@ const Effects := preload("res://scripts/combat_effects.gd")
 
 func _initialize() -> void:
 	var fx := Effects.new()
+	for clip in range(11):
+		var first := Effects.Flip.cell_for(clip,0)
+		var last := Effects.Flip.cell_for(clip,1)
+		if first.position.y != clip*144 or last.position.y != clip*144+96 or last.position.x != 336:
+			push_error("Invalid flipbook addressing")
+			quit(1)
+			return
 	var spark := Effects.SPARK.get_image()
-	var smoke := Effects.SMOKE.get_image()
-	if spark.get_width() > 128 or smoke.get_height() > 128 or not spark.detect_alpha() or not smoke.detect_alpha():
+	var flipbook := Effects.Flip.ATLAS.get_image()
+	if spark.get_width() > 128 or flipbook.get_width() != 384 or flipbook.get_height() != 1584 or not spark.detect_alpha() or not flipbook.detect_alpha():
 		push_error("Expected compact alpha art")
 		quit(1)
 		return

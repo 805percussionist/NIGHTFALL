@@ -1,7 +1,7 @@
 extends RefCounted
 ## Presentation only. One bounded burst queue, no per-particle nodes.
 const SPARK := preload("res://assets/effects/spark_05.png")
-const SMOKE := preload("res://assets/effects/smoke_04.png")
+const Flip := preload("res://scripts/unity_flipbooks.gd")
 const MAX_BURSTS := 6
 const IMPACT_TIME := 0.23
 const BREACH_TIME := 0.83
@@ -28,8 +28,11 @@ func draw(layer: Node2D) -> void:
 		if breach:
 			var cloud_size := Vector2(41.0,30.0).lerp(Vector2(100.0,68.0),u)
 			var center := at+Vector2(0.0,-19.0)*u
-			layer.draw_texture_rect(SMOKE,Rect2(center-cloud_size/2.0,cloud_size),false,
-				Color(0.87,0.71,0.56,0.37*(1.0-u)))
+			Flip.draw_frame(layer,Flip.Clip.BREACH_DUST,u,center,cloud_size,
+				Color(0.87,0.71,0.56,0.53*(1.0-u)))
+			if t < 0.22:
+				Flip.draw_frame(layer,Flip.Clip.FIRE_PUFF,t/0.22,at-Vector2(0.0,4.0),Vector2(21.0,16.0),
+					Color(1.0,0.76,0.57,0.46*(1.0-t/0.22)))
 		for i in range(7 if breach else 4):
 			var ray := angle + (float(i)-1.5)*0.43 if not breach else angle + float(i)*TAU/7.0
 			var travel := (12.0+float(i%3)*8.0)*(1.0-pow(1.0-u,2.0))*(2.0 if breach else 1.0)
