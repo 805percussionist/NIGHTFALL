@@ -1,0 +1,77 @@
+extends RefCounted
+## Visual-only skins for the occupied, x/z-aligned map pads.
+const Lanes := preload("res://scripts/tower_lanes.gd")
+const MODELS := [
+	preload("res://assets/turrets/arrow-tower.glb"),
+	preload("res://assets/turrets/mortar-tower.glb"),
+	preload("res://assets/turrets/frost-tower.glb"),
+]
+const LIGHTS := [Color("#E4B675"),Color("#F3A174"),Color("#8FE5FA")]
+var nodes: Dictionary = {}
+
+func sync(layer: Node, slots: Dictionary) -> void:
+	if not is_instance_valid(layer.stage): return
+	for id in nodes.keys():
+		if not slots.has(id):
+			nodes[id].node.queue_free()
+			nodes.erase(id)
+	for id in slots:
+		var state: Dictionary = slots[id]
+		var key := Vector2i(int(state.type),int(state.tier))
+		if nodes.has(id) and nodes[id].key == key:
+			continue
+		if nodes.has(id):
+			nodes[id].node.hide()
+			nodes[id].node.queue_free()
+		nodes[id] = {"node":_place(layer,id,key.x,key.y),"key":key}
+
+func _place(layer: Node, id: int, kind: int, tier: int) -> Node3D:
+	var anchor := Node3D.new()
+	anchor.name = "TurretSkin_%d_T%d" % [id,tier]
+	layer.stage.add_child(anchor)
+	anchor.position = layer.plane(Lanes.pad_position(id),0.5)
+	var packed: PackedScene = MODELS[kind]
+	var model := packed.instantiate() as Node3D
+	anchor.add_child(model)
+	var bound := AABB()
+	var found := false
+	var candidates := model.find_children("*","MeshInstance3D",true,false)
+	if model is MeshInstance3D: candidates.push_front(model)
+	for child in candidates:
+		var surface: MeshInstance3D = child
+		var box: AABB = (anchor.global_transform.affine_inverse()*surface.global_transform)*surface.get_aabb()
+		bound = bound.merge(box) if found else box
+		found = true
+	if found:
+		var factor := (22.0+1.6*float(tier-1))/maxf(0.05,maxf(bound.size.x,bound.size.z))
+		model.scale *= factor
+		var center := bound.get_center()
+		model.position -= Vector3(center.x,bound.position.y,center.z)*factor
+	# A base collar and one to three bright corner lamps read from overhead.
+	var footing := MeshInstance3D.new()
+	var collar := CylinderMesh.new()
+	collar.top_radius = 16.0+float(tier-1)*1.6
+	collar.bottom_radius = collar.top_radius+1.0
+	collar.height = 1.8
+	collar.radial_segments = 12
+	footing.mesh = collar
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color("#454853").lerp(LIGHTS[kind],0.23+float(tier-1)*0.11)
+	material.roughness = 0.86
+	footing.material_override = material
+	anchor.add_child(footing)
+	footing.position.y = -0.6
+	var glow := StandardMaterial3D.new()
+	glow.albedo_color = LIGHTS[kind]
+	glow.emission_enabled = true
+	glow.emission = LIGHTS[kind]
+	glow.emission_energy_multiplier = 0.75
+	var marker := BoxMesh.new()
+	marker.size = Vector3(3.0,2.4,3.0)
+	for t in range(tier):
+		var pip := MeshInstance3D.new()
+		pip.mesh = marker
+		pip.material_override = glow
+		anchor.add_child(pip)
+		pip.position = Vector3((float(t)-float(tier-1)/2.0)*5.0,1.5,15.2)
+	return anchor

@@ -41,7 +41,7 @@ static func draw_entries(canvas: Node2D, home: Vector2, remaining: int) -> void:
 		canvas.draw_colored_polygon(PackedVector2Array([tip, mark-axis*9.0, mark+axis*9.0]), hue)
 		var title: String = NAMES[edge] + (" INGRESS" if remaining < 0 else ("  %d QUEUED" % count if count > 0 else "  CLEAR"))
 		var label_width := font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x
-		var center := mid + center_normal * (37.0 if edge % 2 == 0 else label_width*0.5+25.0)
+		var center := mid + center_normal * (73.0 if edge == 2 else (37.0 if edge == 0 else label_width*0.5+25.0))
 		var rect := Rect2(center-Vector2(label_width*0.5+9.0,12.0),Vector2(label_width+18.0,24.0))
 		canvas.draw_rect(rect,Color("#111925"))
 		canvas.draw_rect(rect,Color(hue,0.68),false,1.5)

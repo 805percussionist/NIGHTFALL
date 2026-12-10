@@ -20,12 +20,15 @@ var stone_inlay: Array[PackedVector2Array] = []
 var stone_tints: Array[Color] = []
 
 func _init() -> void:
+	# Seven mirrored frontages per side; none occupy the assault cross.
+	var plots := [Vector3(190,140,53),Vector3(300,170,65),Vector3(220,251,52),
+		Vector3(285,450,72),Vector3(180,467,55),Vector3(286,565,61),Vector3(180,580,48)]
 	for side in [-1,1]:
-		for i in range(7):
-			var t := float(i+1)/7
-			var place := Vector2(480+side*(96+t*t*234),146+t*t*337)
-			var variation: int = (i*3+(0 if side == -1 else 1))%4
-			far_homes.append({"pos":place,"w":25.0+t*92.0,"variant":variation,"side":side})
+		for i in range(plots.size()):
+			var plot: Vector3 = plots[i]
+			var x := plot.x if side == -1 else 960.0-plot.x
+			var place := Vector2(x,plot.y)
+			far_homes.append({"pos":place,"w":plot.z,"variant":(i+(0 if side == -1 else 1))%4,"side":side})
 	for i in range(96):
 		var y := 156.0+float(i*97%492)
 		var spread := 53+(y-155)*0.53
@@ -73,21 +76,38 @@ func draw_landscape(target: Node2D, night_amount: float) -> void:
 			prop(target,6,Vector2(x,y),38.0+float(i%4)*8.0)
 
 func draw_road(target: Node2D) -> void:
-	target.draw_colored_polygon(PackedVector2Array([Vector2(392,159),Vector2(571,159),Vector2(932,630),Vector2(29,630)]),Color("#404c46"))
-	target.draw_colored_polygon(PackedVector2Array([Vector2(434,149),Vector2(528,149),Vector2(842,651),Vector2(114,651)]),GROUND)
-	for stone in range(stone_inlay.size()):
-		target.draw_colored_polygon(stone_inlay[stone],stone_tints[stone])
-	for side in [-1,1]:
-		var edge := PackedVector2Array([Vector2(480+side*46,149),Vector2(480+side*90,222),
-			Vector2(480+side*165,345),Vector2(480+side*254,479),Vector2(480+side*364,651)])
-		target.draw_polyline(edge,Color("#303e3c"),7.0,true)
-		target.draw_polyline(edge,EDGE,1.8,true)
-		for i in range(15):
-			var t := float(i+1)/16
-			var y := 149+t*t*490
-			var x: float = 480+side*(46+t*t*314)
-			var h := 2.8+t*4.0
-			target.draw_line(Vector2(x,y),Vector2(x+side*h,y+1),STONE,h*.54,true)
+	# Main lanes match the cardinal combat paths; use identical width in all directions.
+	var arms := [Vector2(480,20),Vector2(965,350),Vector2(480,685),Vector2(-5,350)]
+	var court := Vector2(480,350)
+	for edge in range(4):
+		var from: Vector2 = arms[edge]
+		var along := from.direction_to(court)
+		var across := Vector2(along.y,-along.x)
+		target.draw_line(from,court,Color("#303a38"),104.0,true)
+		target.draw_line(from,court,Color("#717467"),90.0,true)
+		target.draw_line(from,court,Color("#525950"),82.0,true)
+		target.draw_line(from,court,Color("#606458"),64.0,true)
+		for sign_value in [-1.0,1.0]:
+			var rim: Vector2 = across*39.0*float(sign_value)
+			target.draw_line(from+rim,court+rim,Color("#8e8b78"),2.0,true)
+			for stride in range(0,int(from.distance_to(court))-50,15):
+				var m: Vector2 = from+along*float(stride)+rim
+				target.draw_line(m-across*3.5,m+across*4.5,Color("#4c5049"),1.5,true)
+		for stride in range(36,int(from.distance_to(court))-70,21):
+			var drift := float((stride*7+edge*11)%43)-21.0
+			var mark := from+along*float(stride)+across*drift
+			target.draw_line(mark-along*5,mark+along*5,Color("#70716a"),1.65,true)
+	# Pedestrian courts stay visually subordinate; the gravel lanes remain easy to follow.
+	for west in [true,false]:
+		var x_a := 108.0 if west else 852.0
+		var x_b := 341.0 if west else 619.0
+		for y in [219.0,502.0]:
+			target.draw_line(Vector2(x_a,y),Vector2(x_b,y),Color("#404b43"),23.0,true)
+			target.draw_line(Vector2(x_a,y),Vector2(x_b,y),Color("#646655"),16.0,true)
+			for i in range(14):
+				var x := lerpf(x_a,x_b,i/14.0)
+				target.draw_line(Vector2(x,y-8),Vector2(x,y+8),Color("#777568"),1.0,true)
+	target.draw_circle(court,57,Color("#575e55"),true,-1,true)
 
 func draw_compound(target: Node2D, home: Vector2, roof_visible: bool, n := 0.0) -> void:
 	# Floorboards and rooms remain in the same world footprint when the roof is toggled.
@@ -125,9 +145,10 @@ func draw_village(target: Node2D, roofs_visible := true, draw_facades := true) -
 			var front := pos+Vector2(side*4.0,7.0)
 			prop(target,7,front,h.w*.48)
 			if h.variant == 3: prop(target,4,pos+Vector2(side*h.w*.37,6),h.w*.31)
-	for tree in GROVES:
-		prop(target,6,Vector2(tree.x,tree.y),40*tree.z)
-		if tree.z > 1: prop(target,3,Vector2(tree.x-21,tree.y+7),24*tree.z)
+	if draw_facades:
+		for tree in GROVES:
+			prop(target,6,Vector2(tree.x,tree.y),40*tree.z)
+			if tree.z > 1: prop(target,3,Vector2(tree.x-21,tree.y+7),24*tree.z)
 	for i in range(7):
 		var side := -1.0 if i%2 == 0 else 1.0
 		var place := Vector2(480+side*(219.0+float(i%4)*37.0),275+float(i)*32.0)

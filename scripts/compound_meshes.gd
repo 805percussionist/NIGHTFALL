@@ -13,6 +13,8 @@ var key: DirectionalLight3D
 var fill: Environment
 var coverage := Rect2()
 var blocks := BoxMesh.new()
+var needles := CylinderMesh.new()
+var slabs := CylinderMesh.new()
 var materials: Dictionary = {}
 var village_bases: Node3D
 var village_shells: Node3D
@@ -29,6 +31,16 @@ func _ready() -> void:
 	stage = Node3D.new()
 	target.add_child(stage)
 	blocks.size = Vector3.ONE
+	needles.top_radius = 0.18
+	needles.bottom_radius = 0.5
+	needles.height = 1.0
+	needles.radial_segments = 7
+	needles.rings = 1
+	slabs.top_radius = 0.45
+	slabs.bottom_radius = 0.5
+	slabs.height = 1.0
+	slabs.radial_segments = 6
+	slabs.rings = 1
 	view = Camera3D.new()
 	view.projection = Camera3D.PROJECTION_ORTHOGONAL
 	view.near = 1.0
@@ -156,6 +168,19 @@ func _perimeter() -> void:
 		_box(fence, gate + Vector3.UP*42, Vector3(8,9,8), "#e4a75f", Vector3.ZERO, true)
 		_box(fence, gate + Vector3.UP*48, Vector3(12,3,12), "#48434a")
 	_box(fence, plane(Vector2(480,454), 35), Vector3(90,5,6), "#755940")
+	for gate in [Vector3(480,250,0), Vector3(645,350,PI*0.5), Vector3(315,350,PI*0.5)]:
+		_dress_gate(Vector2(gate.x,gate.y),gate.z)
+
+func _dress_gate(p: Vector2, yaw: float) -> void:
+	var beam := Vector3(cos(yaw),0,-sin(yaw))
+	var point := plane(p)
+	var orientation := Vector3(0,yaw,0)
+	_box(fence,point+Vector3.UP*21,Vector3(54,7,10),"#7b5b49",orientation)
+	for direction in [-1.0,1.0]:
+		var pillar: Vector3 = point+beam*24.0*float(direction)
+		_box(fence,pillar+Vector3.UP*14,Vector3(8,27,9),"#54443c",orientation)
+		_box(fence,pillar+Vector3.UP*29,Vector3(7,8,7),"#f0b972",orientation,true)
+		_box(fence,pillar+Vector3.UP*34,Vector3(9,3,9),"#54443c",orientation)
 
 func populate_village(placements: Array[Dictionary]) -> void:
 	if is_instance_valid(village_bases): return
@@ -167,10 +192,11 @@ func populate_village(placements: Array[Dictionary]) -> void:
 	stage.add_child(village_shells)
 	for placement in placements:
 		_village_house(placement)
+	_dress_quarters()
 	for group in village_batches.values():
 		var geometry := MultiMesh.new()
 		geometry.transform_format = MultiMesh.TRANSFORM_3D
-		geometry.mesh = blocks
+		geometry.mesh = needles if group.shape == 1 else (slabs if group.shape == 2 else blocks)
 		geometry.instance_count = group.parts.size()
 		for index in range(geometry.instance_count):
 			geometry.set_instance_transform(index, group.parts[index])
@@ -181,10 +207,10 @@ func populate_village(placements: Array[Dictionary]) -> void:
 		container.add_child(draw)
 	village_batches.clear()
 
-func _village_box(shell: bool, entry: Transform3D, pos: Vector3, size: Vector3, hex: String, slope := 0.0, glow := false) -> void:
-	var tag := "%s:%s:%s" % [shell, glow, hex]
+func _village_box(shell: bool, entry: Transform3D, pos: Vector3, size: Vector3, hex: String, slope := 0.0, glow := false, shape := 0) -> void:
+	var tag := "%s:%s:%s:%s" % [shell, glow, hex, shape]
 	if not village_batches.has(tag):
-		village_batches[tag] = {"shell":shell, "hex":hex, "glow":glow, "parts":[]}
+		village_batches[tag] = {"shell":shell, "hex":hex, "glow":glow, "shape":shape, "parts":[]}
 	var primitive := Transform3D(Basis(Vector3.RIGHT, slope).scaled_local(size), pos)
 	village_batches[tag].parts.append(entry * primitive)
 
@@ -238,3 +264,48 @@ func _village_house(placement: Dictionary) -> void:
 		_village_box(true,bezel,Vector3(0,0.253,0.31),Vector3(0.88,0.028,0.19),"#80565a",0.22)
 		for side in [-1.0,1.0]:
 			_village_box(true,bezel,Vector3(side*0.345,0.184,0.335),Vector3(0.041,0.054,0.041),"#ebb26b",0.0,true)
+
+func _dress_quarters() -> void:
+	# Mirrored frontage and four distinct districts. No collision nodes.
+	var outbuildings := [Vector3(109,163,34),Vector3(260,112,37),Vector3(331,226,43),
+		Vector3(124,255,38),Vector3(119,449,33),Vector3(249,513,41),
+		Vector3(107,542,41),Vector3(344,580,43)]
+	var stands := [Vector2(174,217),Vector2(265,221),Vector2(326,293),
+		Vector2(175,497),Vector2(310,503),Vector2(124,600)]
+	var woodland := [Vector2(72,111),Vector2(101,88),Vector2(143,98),Vector2(170,90),
+		Vector2(318,104),Vector2(354,125),Vector2(371,180),Vector2(368,225),
+		Vector2(80,204),Vector2(69,258),Vector2(135,280),Vector2(264,289),
+		Vector2(326,412),Vector2(353,471),Vector2(388,503),Vector2(377,550),
+		Vector2(129,420),Vector2(87,472),Vector2(77,517),Vector2(188,535),
+		Vector2(68,583),Vector2(96,622),Vector2(168,625),Vector2(208,616),
+		Vector2(233,599),Vector2(321,631),Vector2(378,625)]
+	for side in [-1,1]:
+		for i in range(outbuildings.size()):
+			var p: Vector3 = outbuildings[i]
+			_village_house({"pos":Vector2(p.x if side == -1 else 960.0-p.x,p.y), "w":p.z, "variant":(i+2)%4, "side":side})
+		for i in range(woodland.size()):
+			var p: Vector2 = woodland[i]
+			var x := p.x if side == -1 else 960.0-p.x
+			_cedar(Vector2(x,p.y),13.0 + float((i*7)%12))
+		for i in range(stands.size()):
+			var p: Vector2 = stands[i]
+			var x := p.x if side == -1 else 960.0-p.x
+			_street_kit(Vector2(x,p.y),i)
+
+func _cedar(p: Vector2, w: float) -> void:
+	var at := Transform3D(Basis.IDENTITY,plane(p))
+	_village_box(false,at,Vector3(0,0.42,0),Vector3(w*1.46,0.7,w*1.17),"#39463e",0.0,false,2)
+	_village_box(false,at,Vector3(0,w*0.33,0),Vector3(w*0.16,w*0.66,w*0.16),"#63574d",0.0,false,2)
+	_village_box(false,at,Vector3(0,w*0.63,0),Vector3(w,w*0.58,w),"#304f46",0.0,false,1)
+	_village_box(false,at,Vector3(-w*0.05,w*0.89,-w*0.04),Vector3(w*0.76,w*0.53,w*0.76),"#3c6254",0.0,false,1)
+	_village_box(false,at,Vector3(-w*0.09,w*1.13,-w*0.07),Vector3(w*0.50,w*0.53,w*0.50),"#4b7262",0.0,false,1)
+
+func _street_kit(p: Vector2, i: int) -> void:
+	var at := Transform3D(Basis(Vector3.UP,0.24*(i%3-1)),plane(p))
+	_village_box(false,at,Vector3(1,0.35,3),Vector3(31,0.6,24),"#504e45",0.0,false,2)
+	_village_box(false,at,Vector3(-8,3,1),Vector3(9,6,10),"#806245")
+	_village_box(false,at,Vector3(-7,7,-2),Vector3(7,3,7),"#a17c57")
+	_village_box(false,at,Vector3(8,4,-1),Vector3(8,8,8),"#75645b",0.0,false,2)
+	_village_box(false,at,Vector3(8,11,-6),Vector3(3,22,3),"#624c44")
+	_village_box(false,at,Vector3(8,23,-6),Vector3(6,7,6),"#ebb26b",0.0,true)
+	_village_box(false,at,Vector3(8,27,-6),Vector3(8,2.5,8),"#4d4652")

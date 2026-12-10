@@ -8,7 +8,11 @@ var sound := Soundscape.new()
 var visual_clock := 0.0
 const Report = preload("res://scripts/after_action.gd")
 const HOME := Vector2(480,350)
-const Ingress := preload("res://scripts/ingress_map.gd")
+const TowerLanes := preload("res://scripts/tower_lanes.gd")
+const Defenses := preload("res://scripts/tower_defenses.gd")
+var turrets := Defenses.new()
+var turret_skins := preload("res://scripts/tower_skins.gd").new()
+var turret_selected := 0
 const POSTS := [Vector2(340,440),Vector2(480,464),Vector2(620,440),Vector2(650,350),Vector2(620,263),Vector2(480,249),Vector2(340,263),Vector2(310,350)]
 const SAVE := "user://nightfall_checkpoint.cfg"
 var on_title := true
@@ -119,12 +123,19 @@ func apply_command(action: String) -> bool:
 			post = (post+1)%POSTS.size()
 			patrol_clock = 0.0
 			say("Moving to patrol post %d" % (post+1))
-		"build","camera","report","kit":
+		"build","camera","report","kit","turrets":
 			if paused: return false
 			if action == "report" and last_report.is_empty(): return false
 			hud.show_page(action if hud.tray != action else "")
-		"close_report","close_camera","close_build","close_kit":
+		"close_report","close_camera","close_build","close_kit","close_turrets":
 			hud.show_page("")
+		"turret_upgrade":
+			if paused or waves.active or health <= 0.0: return false
+			var price := turrets.upgrade_price(turret_selected)
+			if price < 0 or not buy(price): return false
+			turrets.upgrade(turret_selected)
+			say("%s turret upgraded" % TowerLanes.PAD_TAGS[turret_selected])
+			save_checkpoint()
 		"home":
 			camera.return_home()
 		"zoom_in":
@@ -150,6 +161,24 @@ func apply_command(action: String) -> bool:
 			if armor >= 0.64 or not buy(35): return false
 			armor = minf(0.64,armor+0.08)
 		_:
+			if action.begins_with("tower_pad_"):
+				var pad := int(action.trim_prefix("tower_pad_"))
+				if paused or not action.trim_prefix("tower_pad_").is_valid_int() or pad < 0 or pad >= TowerLanes.PAD_COUNT: return false
+				turret_selected = pad
+				refresh()
+				return true
+			if action.begins_with("tower_fit_"):
+				if paused or waves.active or health <= 0.0 or turrets.slots.has(turret_selected): return false
+				var type_key := action.trim_prefix("tower_fit_")
+				if not type_key.is_valid_int(): return false
+				var kind := int(type_key)
+				var price := turrets.build_price(kind)
+				if price < 0 or not buy(price): return false
+				turrets.place(turret_selected,kind)
+				say("%s now has a %s turret" % [TowerLanes.PAD_TAGS[turret_selected],Defenses.NAMES[kind]])
+				save_checkpoint()
+				refresh()
+				return true
 			var index := 0 if action == "fortify" else int(action.trim_prefix("build_"))
 			if action != "fortify" and (not action.begins_with("build_") or not action.trim_prefix("build_").is_valid_int()): return false
 			if index < 0 or index >= tiers.size() or jobs.has(index) or tiers[index] >= 5: return false
@@ -172,7 +201,7 @@ func read_checkpoint() -> Dictionary:
 func save_checkpoint() -> void:
 	if on_title or waves.active or health <= 0: return
 	var config := ConfigFile.new()
-	config.set_value("nightfall","checkpoint",{"version":1,"wave":waves.wave,"cash":cash,"health":health,"wall":wall,"armor":armor,"damage":damage,"rate":shot_interval,"tiers":tiers,"jobs":jobs,"report":last_report})
+	config.set_value("nightfall","checkpoint",{"version":1,"wave":waves.wave,"cash":cash,"health":health,"wall":wall,"armor":armor,"damage":damage,"rate":shot_interval,"tiers":tiers,"jobs":jobs,"report":last_report,"turrets":turrets.snapshot()})
 	has_save = config.save(SAVE) == OK
 
 func reset_run(checkpoint: Dictionary) -> void:
@@ -196,6 +225,8 @@ func reset_run(checkpoint: Dictionary) -> void:
 	tiers.assign(checkpoint.get("tiers",[0,0,0,0,1]))
 	jobs = checkpoint.get("jobs",{})
 	last_report = checkpoint.get("report",{})
+	turrets.restore(checkpoint.get("turrets",{}))
+	turret_selected = 0
 	sound.start_day()
 	hud.show_page("")
 
@@ -205,6 +236,7 @@ func _start(_number: int, count: int) -> void:
 	pending = count
 	spawn_clock = 0.0
 	fire_clock = 0.0
+	turrets.reset_fire()
 	sound.start_siege()
 	notice = "SHELTER ALARM  /  INCOMING HORDE"
 	notice_left = 5.0
@@ -241,6 +273,7 @@ func tick_jobs(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	var area := get_canvas_transform().affine_inverse() * get_viewport_rect()
+	turret_skins.sync(compound_meshes,turrets.slots)
 	compound_meshes.sync(area, air.night_amount, camera.roof_visible, wall)
 	if on_title or paused or health <= 0: queue_redraw()
 	if on_title or paused or health <= 0: return
@@ -277,24 +310,24 @@ func tick_combat(delta: float) -> void:
 		var kind := 2 if waves.wave%10 == 0 and pending == 1 else (1 if waves.wave >= 5 and pending%5 == 0 else 0)
 		pending -= 1
 		spawn_clock = waves.next_spawn_delay(pending)
-		var origin := Ingress.sample_origins()[edge]
 		var toughness: float = (20.0+waves.wave*2.0)*(3.0 if kind == 2 else (0.7 if kind == 1 else 1.0))
-		enemies.append(InfectedArt.create(origin,toughness,kind,randf()*TAU))
+		var enemy := InfectedArt.create(TowerLanes.path(edge)[0],toughness,kind,randf()*TAU)
+		TowerLanes.begin(enemy,edge)
+		enemies.append(enemy)
 	for enemy in enemies:
-		var pos: Vector2 = enemy.pos
-		var bearing := Vector2((pos.x-HOME.x)/165.0,(pos.y-HOME.y)/104.0).normalized()
-		var target := HOME+bearing*Vector2(165,104) if wall > 0 else HOME
 		var kind: int = enemy.kind
-		var moving := pos.distance_to(target) > (8 if wall > 0 else 48)
-		InfectedArt.animate(enemy,target-pos,moving,delta)
-		if moving:
-			enemy.pos = pos.move_toward(target,delta*(33+waves.wave)*(1.7 if kind == 1 else (0.65 if kind == 2 else 1.0)))
-		elif wall > 0:
+		var slow := float(enemy.get("slow_remaining",0.0))
+		enemy.slow_remaining = maxf(0.0,slow-delta)
+		var pace := float(33+waves.wave)*(1.7 if kind == 1 else (0.65 if kind == 2 else 1.0))*(0.58 if slow > 0.0 else 1.0)
+		var lane := TowerLanes.advance(enemy,pace,delta,wall>0.0)
+		InfectedArt.animate(enemy,lane.direction,lane.moving,delta)
+		if lane.contact == 1 and wall > 0.0:
 			wall = maxf(0,wall-delta*(10 if kind == 2 else 3))
 			if wall <= 0:
+				var target: Vector2 = lane.target
 				combat_effects.emit(target,HOME-target,true)
 				say("Perimeter breached")
-		else:
+		elif lane.contact == 2:
 			var damage_taken := delta*(14 if kind == 2 else 4)*(1.0-armor)
 			health = maxf(0,health-damage_taken)
 			stats.damage_received += damage_taken
@@ -305,6 +338,8 @@ func tick_combat(delta: float) -> void:
 		hud.show_page("defeat")
 		refresh()
 		return
+	turrets.tick(delta,enemies,_damage_infected)
+	if not waves.active: return
 	fire_clock -= delta
 	if fire_clock > 0 or enemies.is_empty(): return
 	var nearest := -1
@@ -321,15 +356,20 @@ func tick_combat(delta: float) -> void:
 	shot = enemies[nearest].pos - Vector2(0,27)
 	flash = 0.09
 	fire_clock = shot_interval
-	stats.damage_dealt += minf(power,enemies[nearest].hp)
-	enemies[nearest].hp -= power
-	InfectedArt.strike(enemies[nearest],Vector2(enemies[nearest].pos)-survivor)
-	combat_effects.emit(shot,shot-shot_from)
-	if enemies[nearest].hp <= 0:
-		var falling: Dictionary = enemies[nearest]
-		infected_falls.append({"pos":falling.pos,"kind":falling.kind,"facing":falling.facing,"kick":falling.kick,"age":0.0})
+	_damage_infected(enemies[nearest],power,shot_from)
+
+func _damage_infected(enemy: Dictionary, amount: float, origin: Vector2) -> void:
+	var index := enemies.find(enemy)
+	if index < 0 or not waves.active: return
+	stats.damage_dealt += minf(amount,float(enemy.hp))
+	enemy.hp -= amount
+	var at: Vector2 = enemy.pos
+	InfectedArt.strike(enemy,at-origin)
+	combat_effects.emit(at-Vector2(0,27),at-origin)
+	if enemy.hp <= 0:
+		infected_falls.append({"pos":enemy.pos,"kind":enemy.kind,"facing":enemy.facing,"kick":enemy.kick,"age":0.0})
 		if infected_falls.size() > MAX_INFECTED_FALLS: infected_falls.pop_front()
-		enemies.remove_at(nearest)
+		enemies.remove_at(index)
 		stats.kills += 1
 		waves.register_defeat()
 
@@ -337,7 +377,7 @@ func refresh() -> void:
 	var next: int = mini(50, waves.wave+1)
 	air.set_wave(waves.wave if waves.active else next,waves.active,stats.elapsed,visual_clock,sound.dawn_elapsed)
 	var threat := "%d infected remaining" % waves.remaining if waves.active else ("Thick-skin due" if next%10 == 0 else ("Walkers and runners" if next >= 5 else "Walkers expected"))
-	hud.sync({"wave":waves.wave if waves.active or waves.wave >= 50 else next,"upcoming":next,"phase":phase(),"threat":threat,"health":health,"wall":wall,"cash":cash,"damage":damage,"armor":armor,"post":post+1,"has_save":has_save,"notice":notice if notice_left > 0 else "","active":waves.active,"paused":paused,"over":health <= 0,"won":waves.wave >= 50 and not waves.active,"roof":camera.roof_visible,"tiers":tiers,"jobs":jobs,"report":last_report,"rate":shot_interval,"kills":stats.kills,"time":stats.elapsed,"weather":air.label_text(),"pending":pending,"live":enemies.size()})
+	hud.sync({"wave":waves.wave if waves.active or waves.wave >= 50 else next,"upcoming":next,"phase":phase(),"threat":threat,"health":health,"wall":wall,"cash":cash,"damage":damage,"armor":armor,"post":post+1,"has_save":has_save,"notice":notice if notice_left > 0 else "","active":waves.active,"paused":paused,"over":health <= 0,"won":waves.wave >= 50 and not waves.active,"roof":camera.roof_visible,"tiers":tiers,"jobs":jobs,"report":last_report,"rate":shot_interval,"kills":stats.kills,"time":stats.elapsed,"weather":air.label_text(),"pending":pending,"live":enemies.size(),"turret_slots":turrets.slots,"turret_selected":turret_selected,"turret_price":turrets.upgrade_price(turret_selected)})
 
 func _draw() -> void:
 	draw_rect(Rect2(-1250,-650,3460,2100),Color("#172c33"))
@@ -357,7 +397,8 @@ func _draw() -> void:
 		world_art.draw_compound(self,HOME,camera.roof_visible,air.night_amount)
 	atmosphere_art.draw_land(self,air)
 	if not on_title and not hud.cinematic and health > 0 and (waves.active or waves.wave < 50):
-		Ingress.draw_entries(self, HOME, pending if waves.active else -1)
+		TowerLanes.draw_routes(self,pending if waves.active else -1)
+		turrets.draw_mounts(self,turret_selected,hud.tray == "turrets",mesh_layer)
 	for i in range(5):
 		if tiers[i] <= 0: continue
 		var p := HOME+Vector2(-92+i*46,55)

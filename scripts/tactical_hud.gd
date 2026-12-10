@@ -1,5 +1,9 @@
 extends CanvasLayer
 signal command(action: String)
+const TowerLanes := preload("res://scripts/tower_lanes.gd")
+const Defenses := preload("res://scripts/tower_defenses.gd")
+var tower_status: Label
+var tower_pad_buttons: Array[Button] = []
 const GOLD := Color("#90d7f6")
 const WARNING := Color("#ffc183")
 const WHITE := Color("#edf1ef")
@@ -159,8 +163,10 @@ func _ready() -> void:
 	button(Rect2(20,172,158,50), "Hide roof", "roof", cam)
 	button(Rect2(190,172,158,50), "Cinematic", "cinema", cam)
 	_build_upgrade_console()
+	_build_turret_console()
 
 	button(Rect2(18,398,142,45), "Upgrades", "kit")
+	button(Rect2(170,398,144,45), "Turrets", "turrets")
 	button(Rect2(800,398,141,45), "Report", "report")
 	icon(Rect2(355,402,16,16),"coins")
 	icon(Rect2(346,424,14,14),"heart")
@@ -194,6 +200,44 @@ func _ready() -> void:
 	restore.pressed.connect(func(): command.emit("cinema"))
 	place(restore, Rect2(821,12,125,45), self)
 	restore.hide()
+
+func _build_turret_console() -> void:
+	var page_root := page("turrets","Lane emplacements")
+	tower_status = label(Rect2(18,53,545,22),"",14,GOLD,page_root)
+	for id in range(TowerLanes.PAD_COUNT):
+		var control := button(Rect2(18.0+float(id)*69.0,82,64,43),TowerLanes.PAD_TAGS[id],"tower_pad_%d" % id,page_root)
+		control.toggle_mode = true
+		tower_pad_buttons.append(control)
+	for kind in range(Defenses.NAMES.size()):
+		var row := slab(Rect2(17,134+kind*44,556,42),page_root)
+		label(Rect2(14,1,220,20),Defenses.NAMES[kind],16,Defenses.COLORS[kind],row)
+		label(Rect2(14,21,375,17),Defenses.DESCRIPTIONS[kind],12,SOFT,row)
+		button(Rect2(401,0,155,42),"%d CR" % Defenses.PRICES[kind],"tower_fit_%d" % kind,row)
+	button(Rect2(17,277,200,40),"Upgrade turret","turret_upgrade",page_root)
+	label(Rect2(228,284,329,22),"3 tiers · infected cannot damage turrets",13,SOFT,page_root)
+	label(Rect2(228,302,339,17),"Turret models: vinish.dev · CC BY 4.0",11,SOFT,page_root)
+
+func _sync_turret_console(data: Dictionary) -> void:
+	var occupied: Dictionary = data.turret_slots
+	var selected: int = data.turret_selected
+	var blocked: bool = data.active or data.over or data.paused
+	var where: String = TowerLanes.PAD_TAGS[selected]
+	var summary := "EMPTY · pick a turret type"
+	if occupied.has(selected):
+		var state: Dictionary = occupied[selected]
+		summary = "%s  ·  TIER %d / %d" % [Defenses.NAMES[state.type],state.tier,Defenses.MAX_TIER]
+	tower_status.text = "%s   /   %s    %s" % [where,summary,"(preparation only)" if blocked else ""]
+	for i in range(tower_pad_buttons.size()):
+		var pad := tower_pad_buttons[i]
+		pad.text = "%s·%d" % [TowerLanes.PAD_TAGS[i],occupied[i].tier] if occupied.has(i) else TowerLanes.PAD_TAGS[i]
+		pad.set_pressed_no_signal(selected == i)
+	for kind in range(Defenses.NAMES.size()):
+		var purchase: Button = tools["tower_fit_%d" % kind]
+		purchase.disabled = blocked or occupied.has(selected) or int(data.cash) < Defenses.PRICES[kind]
+	var upgrade: Button = tools.turret_upgrade
+	var price: int = data.turret_price
+	upgrade.text = "Upgrade · %d CR" % price if price >= 0 else ("MAXED" if occupied.has(selected) else "Upgrade turret")
+	upgrade.disabled = blocked or price < 0 or price > int(data.cash)
 
 func _build_upgrade_console() -> void:
 	var kit := page("kit", "Field upgrades")
@@ -265,6 +309,10 @@ func sync(data: Dictionary) -> void:
 	readout.weather.text = data.weather if data.active else ""
 	readout.right.text = "%d ON FIELD  ·  %d INBOUND" % [data.live,data.pending] if data.active else "NEXT NIGHT  /  %02d" % data.upcoming
 	readout.right_two.text = "%d ELIMINATED   ·   %02d:%02d" % [data.kills,int(data.time)/60,int(data.time)%60] if data.active else data.weather
+	if tray == "turrets":
+		_sync_turret_console(data)
+	tools.turrets.text = "Turrets · %d" % data.turret_slots.size()
+	tools.turrets.disabled = data.over or data.paused
 	if tray == "kit":
 		_sync_upgrade_console(data)
 	tools.report.disabled = data.report.is_empty() or data.paused
