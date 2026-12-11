@@ -6,7 +6,7 @@ Owner direction, 2026-12-10: always follow the blueprint. Freshness and visible 
 - Visible evolution: major upgrades change silhouette, attachment, animation or effects plus gameplay; compare before/after at actual mobile scale.
 - Combat satisfaction: readable targeting, distinct impact and sound, bounded effects, no obscured threats.
 - Strategic freedom: test at least three materially different builds against identical seeds; no mandatory paid counter.
-- Atmosphere: Japanese mountain settlement, recognizable human infected, restrained industrial/noir UI.
+- Atmosphere: global post-apocalyptic tactical survival, industrial technology, supernatural horror and noir. Japanese mountain settlement is the opening location, not a franchise-wide constraint. Recognizable human infected and coherent regional art direction.
 - Longevity: 500-wave vision, ten chapters of 50, checkpoints, endless and alternate modes later. First validate 10 then 50; no claim current build supports 500.
 - Fair monetization: optional cosmetics and rewarded ads, no paid-exclusive combat power or artificial walls; no forced interruptions.
 
@@ -25,3 +25,6 @@ Five tower families, five mechanically distinct enemy roles, at least one boss, 
 Every batch maps to a pillar and milestone; include asset review, implementation, integration, tests, evidence and changelog. Documentation is not a player-facing change and does not count toward PRODUCTION_100. Keep APK export hold until separately authorized. No purchases without approval.
 ## Current evidence
 project.godot uses 960x540 landscape GL Compatibility and homestead scene. README describes fifty nights. Existing production ledger records Repeater, Mortar, Frost, Prism, cosmetic finishes, sound and enemy art changes; these are ledger claims, not newly rerun tests. Full asset inventory and actual 3D pipeline verification remain open.
+
+## World scope amendment — owner direction
+Do not restrict Night Shift to Japanese content. Regional environments may introduce distinct architecture, enemies, equipment, weather and tactical rules. Candidate settings include industrial districts, snowy northern settlements, gothic ruins, desert installations and urban districts. These are proposals, not approved production commitments. Preserve the opening map and existing assets; prioritize the vertical slice before expansion.
