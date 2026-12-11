@@ -24,3 +24,9 @@
 - **Approved / open:** Final directional infected sprite art and animation (assets need rights and hardware verification); commercial-eligible finished release music; on-device visual/audio mix and touch QA; full campaign pacing/balance; successful signed playtest export.
 - **Playtest:** User lifted the export hold for a debug build; outstanding release backlog and handset QA are not marked complete.
 - **Ideas:** Track ideas immediately; keep them separate from approved scope and verified commits.
+
+## 2026-12-11 — Native 3D reboot, gate 1
+- Verified documentation commit: [fdef6df](https://github.com/805percussionist/NIGHTFALL/commit/fdef6dfb591654139d037014aed58abeb44746d5). Commit timestamp not returned.
+- Acceptance: authoritative gate order and evidence requirements appended to foundation blueprint; branch readback matched returned blob SHA. Gate 1 accepted as documentation only.
+- Gameplay changes: 0. Engine tests: not run; no runtime changes. Export held. Spending $0. Backup: GitHub branch; independent archive not verified.
+- Next: gate 2 asset/license inventory and baseline tests. Asset rights and runtime performance unresolved.
