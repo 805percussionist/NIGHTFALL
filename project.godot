@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 run/main_scene="res://scenes/homestead.tscn"
-config/name="NIGHTFALL"
+config/name="Night Shift TD"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 
 [display]

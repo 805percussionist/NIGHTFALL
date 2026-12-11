@@ -42,18 +42,18 @@ jobs:
           godot --headless --editor --import --path .
           for test in tests/test*.gd; do timeout 60s godot --headless --path . --script "$test"; done
           mkdir -p build
-          godot --headless --path . --export-debug Android build/NIGHTFALL.apk
-          python3 tools/fix_android_manifest.py build/NIGHTFALL.apk build/repaired.apk
+          godot --headless --path . --export-debug Android build/Night-Shift-TD.apk
+          python3 tools/fix_android_manifest.py build/Night-Shift-TD.apk build/repaired.apk
           "$ANDROID_HOME/build-tools/35.0.1/zipalign" -P 16 -f 4 build/repaired.apk build/aligned.apk
-          "$ANDROID_HOME/build-tools/35.0.1/apksigner" sign --ks ~/.android/debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out build/NIGHTFALL.apk build/aligned.apk
-          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose build/NIGHTFALL.apk
-          "$ANDROID_HOME/build-tools/35.0.1/zipalign" -c -P 16 4 build/NIGHTFALL.apk
-          "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging build/NIGHTFALL.apk
-          sha256sum build/NIGHTFALL.apk > build/SHA256SUMS
+          "$ANDROID_HOME/build-tools/35.0.1/apksigner" sign --ks ~/.android/debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out build/Night-Shift-TD.apk build/aligned.apk
+          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose build/Night-Shift-TD.apk
+          "$ANDROID_HOME/build-tools/35.0.1/zipalign" -c -P 16 4 build/Night-Shift-TD.apk
+          "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging build/Night-Shift-TD.apk
+          sha256sum build/Night-Shift-TD.apk > build/SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: NIGHTFALL-Android
+          name: Night-Shift-TD-Android
           path: |
-            build/NIGHTFALL.apk
+            build/Night-Shift-TD.apk
             build/SHA256SUMS
           if-no-files-found: error

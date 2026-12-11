@@ -181,7 +181,7 @@ func _ready() -> void:
 	report = label(Rect2(22,66,542,180), "", 20, WHITE, debrief)
 	button(Rect2(22,264,220,48), "Continue to prep", "close_report", debrief)
 	button(Rect2(350,264,220,48), "Deploy next night", "deploy_from_report", debrief, "deploy")
-	var start := page("title", "NIGHTFALL / The lantern line")
+	var start := page("title", "NIGHT SHIFT TD / The lantern line")
 	tools.close_title.hide()
 	label(Rect2(21,77,535,47),"Fifty nights. One mountain village.",24,WHITE,start)
 	label(Rect2(21,132,535,39),"Hold the perimeter and keep the homestead standing.",16,SOFT,start)
