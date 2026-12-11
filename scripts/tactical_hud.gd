@@ -4,6 +4,7 @@ const TowerLanes := preload("res://scripts/tower_lanes.gd")
 const Defenses := preload("res://scripts/tower_defenses.gd")
 var tower_status: Label
 var tower_cap: Label
+var tower_quote: Label
 var finish_status: Label
 var tower_pad_buttons: Array[Button] = []
 const GOLD := Color("#90d7f6")
@@ -217,13 +218,18 @@ func _build_turret_console() -> void:
 		var row := slab(Rect2(17+(kind%2)*281,134+floori(float(kind)/2.0)*65,275,58),page_root)
 		label(Rect2(12,8,142,20),Defenses.NAMES[kind],16,Defenses.COLORS[kind],row)
 		label(Rect2(12,32,140,16),hints[kind],12,SOFT,row)
-		var purchase := button(Rect2(176,7,93,44),"%d CR" % Defenses.PRICES[kind],"tower_fit_%d" % kind,row)
+		var purchase := button(Rect2(165,7,104,44),"Fit · %d CR" % Defenses.PRICES[kind],"tower_fit_%d" % kind,row)
 		purchase.tooltip_text = Defenses.DESCRIPTIONS[kind]
 	button(Rect2(17,277,200,40),"Upgrade turret","turret_upgrade",page_root)
 	button(Rect2(228,277,140,40),"Finishes","tower_finishes",page_root)
 	tower_cap = label(Rect2(382,277,173,21),"",12,GOLD,page_root)
 	label(Rect2(382,300,190,17),"Invulnerable mounts",11,SOFT,page_root)
 	label(Rect2(228,317,343,14),"Turret models: vinish.dev · CC BY 4.0",10,SOFT,page_root)
+	tower_quote = label(Rect2(18,277,234,38),"",14,GOLD,page_root)
+	tower_quote.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	tower_quote.hide()
+	button(Rect2(264,271,125,44),"Cancel","tower_cancel",page_root).hide()
+	button(Rect2(398,271,163,44),"Confirm","tower_confirm",page_root).hide()
 
 func _build_finish_console() -> void:
 	var panel := page("tower_finishes","Turret finishes")
@@ -276,6 +282,18 @@ func _sync_turret_console(data: Dictionary) -> void:
 	tools.tower_finishes.disabled = not occupied.has(selected)
 	tower_cap.text = Defenses.CAP_NAMES[occupied[selected].type] if occupied.has(selected) else "Tier 3 unlocks a trait"
 	if occupied.has(selected): tower_cap.tooltip_text = Defenses.CAP_DETAILS[occupied[selected].type]
+	var proposal: Dictionary = data.get("pending_tower",{})
+	var showing_quote: bool = not proposal.is_empty() and not blocked
+	upgrade.visible = not showing_quote
+	tools.tower_finishes.visible = not showing_quote
+	tower_cap.visible = not showing_quote
+	tower_quote.visible = showing_quote
+	tools.tower_cancel.visible = showing_quote
+	tools.tower_confirm.visible = showing_quote
+	tools.tower_confirm.disabled = not showing_quote or int(data.cash) < int(proposal.get("price",0))
+	if showing_quote:
+		tower_quote.text = "%s on %s" % [Defenses.NAMES[proposal.type],TowerLanes.PAD_TAGS[proposal.pad]]
+		tools.tower_confirm.text = "Confirm · %d CR" % proposal.price
 
 func _build_upgrade_console() -> void:
 	var kit := page("kit", "Field upgrades")

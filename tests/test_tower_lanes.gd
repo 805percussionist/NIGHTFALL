@@ -62,6 +62,7 @@ func run() -> void:
 	assert(game.apply_command("tower_pad_2"))
 	var starting_cash: int = game.cash
 	assert(game.apply_command("tower_fit_1"))
+	assert(game.apply_command("tower_confirm"))
 	assert(game.cash == starting_cash-Turrets.PRICES[1])
 	assert(not game.apply_command("tower_fit_0"))
 	assert(game.apply_command("turret_upgrade"))

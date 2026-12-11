@@ -1,3 +1,7 @@
+## Tower placement confirmation
+
+- Selecting a new turret previews its pad and price. Confirm installs it and charges once; Cancel or leaving the tray spends nothing. Changing pads or starting combat clears the preview.
+
 # NIGHTFALL changelog
 
 ## 2026-12-10

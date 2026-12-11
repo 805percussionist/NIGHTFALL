@@ -59,6 +59,7 @@ func run() -> void:
 	assert(game.apply_command("turrets"))
 	assert(not game.get_node("HUD").tools.tower_fit_3.disabled)
 	assert(game.apply_command("tower_fit_3"))
+	assert(game.apply_command("tower_confirm"))
 	assert(game.read_checkpoint().turrets[0].type == 3)
 	assert(game.turret_skins != null)
 	game.sound.silence()

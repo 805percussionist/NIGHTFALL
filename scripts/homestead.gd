@@ -29,6 +29,7 @@ var compound_meshes := CompoundMeshes.new()
 const InfectedArt := preload("res://scripts/infected_art.gd")
 const MAX_INFECTED_FALLS := 14
 var infected_falls: Array[Dictionary] = []
+var pending_tower: Dictionary = {}
 var cash := 160
 var health := 100.0
 var wall := 100.0
@@ -110,6 +111,7 @@ func apply_command(action: String) -> bool:
 			if saved.is_empty(): return false
 			reset_run(saved)
 		"title","exit_shift":
+			pending_tower.clear()
 			on_title = true
 			paused = false
 			has_save = not read_checkpoint().is_empty()
@@ -147,11 +149,18 @@ func apply_command(action: String) -> bool:
 		"build","camera","report","kit","turrets","tower_finishes":
 			if paused: return false
 			if action == "report" and last_report.is_empty(): return false
+			pending_tower.clear()
 			hud.show_page(action if hud.tray != action else "")
 		"close_tower_finishes":
 			hud.show_page("turrets")
 		"close_report","close_camera","close_build","close_kit","close_turrets":
+			pending_tower.clear()
 			hud.show_page("")
+		"tower_cancel":
+			if pending_tower.is_empty(): return false
+			pending_tower.clear()
+		"tower_confirm":
+			result = _confirm_tower_purchase()
 		"turret_upgrade":
 			if paused or waves.active or health <= 0.0: return false
 			var price := turrets.upgrade_price(turret_selected)
@@ -174,6 +183,7 @@ func apply_command(action: String) -> bool:
 			var now: bool = not hud.cinematic
 			if now: camera.focus_cinematic(HOME + Vector2(0,-38))
 			else: camera.return_home()
+			pending_tower.clear()
 			hud.show_page("")
 			hud.show_cinematic(now)
 		"damage":
@@ -189,6 +199,7 @@ func apply_command(action: String) -> bool:
 			if action.begins_with("tower_pad_"):
 				var pad := int(action.trim_prefix("tower_pad_"))
 				if paused or not action.trim_prefix("tower_pad_").is_valid_int() or pad < 0 or pad >= TowerLanes.PAD_COUNT: return false
+				if pad != turret_selected: pending_tower.clear()
 				turret_selected = pad
 				refresh()
 				return true
@@ -206,16 +217,13 @@ func apply_command(action: String) -> bool:
 				refresh()
 				return true
 			if action.begins_with("tower_fit_"):
-				if paused or waves.active or health <= 0.0 or turrets.slots.has(turret_selected): return false
+				if hud.tray != "turrets" or paused or waves.active or health <= 0.0 or turrets.slots.has(turret_selected): return false
 				var type_key := action.trim_prefix("tower_fit_")
 				if not type_key.is_valid_int(): return false
 				var kind := int(type_key)
 				var price := turrets.build_price(kind)
-				if price < 0 or not buy(price): return false
-				turrets.place(turret_selected,kind)
-				_field_sound("teleport")
-				say("%s now has a %s turret" % [TowerLanes.PAD_TAGS[turret_selected],Defenses.NAMES[kind]])
-				save_checkpoint()
+				if price < 0 or price > cash: return false
+				pending_tower = {"pad":turret_selected,"type":kind,"price":price}
 				refresh()
 				return true
 			var index := 0 if action == "fortify" else int(action.trim_prefix("build_"))
@@ -229,6 +237,24 @@ func apply_command(action: String) -> bool:
 		save_checkpoint()
 	refresh()
 	return result
+
+func _confirm_tower_purchase() -> bool:
+	if pending_tower.is_empty(): return false
+	var choice := pending_tower.duplicate()
+	pending_tower.clear()
+	var pad: int = choice.pad
+	var kind: int = choice.type
+	var price := turrets.build_price(kind)
+	if hud.tray != "turrets" or paused or waves.active or health <= 0.0: return false
+	if pad != turret_selected or pad < 0 or pad >= TowerLanes.PAD_COUNT or turrets.slots.has(pad): return false
+	if price < 0 or price != int(choice.price) or price > cash: return false
+	# Place first after all wallet and slot checks. A failed placement costs nothing.
+	if not turrets.place(pad,kind): return false
+	cash -= price
+	_field_sound("teleport")
+	say("%s now has a %s turret" % [TowerLanes.PAD_TAGS[pad],Defenses.NAMES[kind]])
+	save_checkpoint()
+	return true
 
 func read_checkpoint() -> Dictionary:
 	var config := ConfigFile.new()
@@ -244,6 +270,7 @@ func save_checkpoint() -> void:
 	has_save = config.save(SAVE) == OK
 
 func reset_run(checkpoint: Dictionary) -> void:
+	pending_tower.clear()
 	on_title = false
 	paused = false
 	enemies.clear()
@@ -307,6 +334,7 @@ func reset_run(checkpoint: Dictionary) -> void:
 	hud.show_page("")
 
 func _start(_number: int, count: int) -> void:
+	pending_tower.clear()
 	stats.reset()
 	spent = 0
 	pending = count
@@ -477,7 +505,7 @@ func refresh() -> void:
 	var boss_look := InfectedArt.look_for(2,next,0)
 	var boss_name: String = InfectedArt.SKIN_NAME.get(boss_look,"Thick-skin")
 	var threat := "%d infected remaining" % waves.remaining if waves.active else ("%s due" % boss_name if next%10 == 0 else ("Walkers and runners" if next >= 5 else "Walkers expected"))
-	hud.sync({"wave":waves.wave if waves.active or waves.wave >= 50 else next,"upcoming":next,"phase":phase(),"threat":threat,"health":health,"wall":wall,"cash":cash,"damage":damage,"armor":armor,"post":post+1,"has_save":has_save,"notice":notice if notice_left > 0 else "","active":waves.active,"paused":paused,"over":health <= 0,"won":waves.wave >= 50 and not waves.active,"roof":camera.roof_visible,"tiers":tiers,"jobs":jobs,"report":last_report,"rate":shot_interval,"kills":stats.kills,"time":stats.elapsed,"weather":air.label_text(),"pending":pending,"live":enemies.size(),"turret_slots":turrets.slots,"turret_selected":turret_selected,"turret_price":turrets.upgrade_price(turret_selected),"turret_finishes":turrets.owned_finishes})
+	hud.sync({"wave":waves.wave if waves.active or waves.wave >= 50 else next,"upcoming":next,"phase":phase(),"threat":threat,"health":health,"wall":wall,"cash":cash,"damage":damage,"armor":armor,"post":post+1,"has_save":has_save,"notice":notice if notice_left > 0 else "","active":waves.active,"paused":paused,"over":health <= 0,"won":waves.wave >= 50 and not waves.active,"roof":camera.roof_visible,"tiers":tiers,"jobs":jobs,"report":last_report,"rate":shot_interval,"kills":stats.kills,"time":stats.elapsed,"weather":air.label_text(),"pending":pending,"live":enemies.size(),"turret_slots":turrets.slots,"turret_selected":turret_selected,"turret_price":turrets.upgrade_price(turret_selected),"turret_finishes":turrets.owned_finishes,"pending_tower":pending_tower})
 
 func _draw() -> void:
 	draw_rect(Rect2(-1250,-650,3460,2100),Color("#172c33"))

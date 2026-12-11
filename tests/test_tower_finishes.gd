@@ -61,6 +61,7 @@ func run() -> void:
 	assert(game.apply_command("new_campaign"))
 	assert(game.apply_command("turrets"))
 	assert(game.apply_command("tower_fit_0"))
+	assert(game.apply_command("tower_confirm"))
 	assert(game.apply_command("tower_finishes"))
 	assert(game.get_node("HUD").tray == "tower_finishes")
 	var before: int = game.cash
@@ -72,6 +73,7 @@ func run() -> void:
 	assert(game.get_node("HUD").tray == "turrets")
 	assert(game.apply_command("tower_pad_1"))
 	assert(game.apply_command("tower_fit_0"))
+	assert(game.apply_command("tower_confirm"))
 	before = game.cash
 	assert(game.apply_command("tower_finish_2"))
 	assert(game.cash == before)
