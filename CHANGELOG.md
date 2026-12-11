@@ -1,3 +1,7 @@
+## Field HUD styling
+
+- DRIFTWORKS battle plates, buttons and gauges; Aurora Access menu panels; existing Lucide camera and status icons. The center stays clear and cinematic controls still hide and restore the HUD.
+
 ## Tower placement confirmation
 
 - Selecting a new turret previews its pad and price. Confirm installs it and charges once; Cancel or leaving the tray spends nothing. Changing pads or starting combat clears the preview.

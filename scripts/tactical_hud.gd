@@ -2,12 +2,14 @@ extends CanvasLayer
 signal command(action: String)
 const TowerLanes := preload("res://scripts/tower_lanes.gd")
 const Defenses := preload("res://scripts/tower_defenses.gd")
+const FieldSkin := preload("res://scripts/field_hud_skin.gd")
 var tower_status: Label
 var tower_cap: Label
 var tower_quote: Label
+var tower_mount_note: Label
 var finish_status: Label
 var tower_pad_buttons: Array[Button] = []
-const GOLD := Color("#90d7f6")
+const GOLD := Color("#efbe82")
 const WARNING := Color("#ffc183")
 const WHITE := Color("#edf1ef")
 const SOFT := Color("#a9bac0")
@@ -54,7 +56,7 @@ func place(node: Control, rect: Rect2, target: Node = null) -> void:
 func slab(rect: Rect2, target: Node = null) -> Panel:
 	var frame := Panel.new()
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.add_theme_stylebox_override("panel", style(Color("#111d2af7"), EDGE, true))
+	frame.add_theme_stylebox_override("panel", FieldSkin.box(FieldSkin.PLATE if target == null else FieldSkin.INSET, 12.0))
 	place(frame, rect, target)
 	return frame
 
@@ -74,11 +76,8 @@ func button(rect: Rect2, caption: String, action: String, target: Node = null, r
 	out.add_theme_font_size_override("font_size", 15)
 	out.add_theme_color_override("font_color", WHITE)
 	out.add_theme_color_override("font_disabled_color", Color("#8b979a"))
-	out.add_theme_stylebox_override("normal", style(DARK, EDGE))
-	out.add_theme_stylebox_override("hover", style(Color("#213a4e"), GOLD, true))
-	out.add_theme_stylebox_override("pressed", style(Color("#265473"), GOLD, true))
+	FieldSkin.buttons(out,target != null)
 	out.add_theme_stylebox_override("focus", style(Color(0,0,0,0), Color("#b5efff"), true))
-	out.add_theme_stylebox_override("disabled", style(Color("#171d22"), Color("#3c474b")))
 	out.pressed.connect(func(): command.emit(action if route.is_empty() else route))
 	place(out, rect, target)
 	tools[action] = out
@@ -88,15 +87,18 @@ func meter(rect: Rect2, tint: Color, target: Node = null) -> ProgressBar:
 	var out := ProgressBar.new()
 	out.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	out.show_percentage = false
-	out.add_theme_stylebox_override("background", style(Color("#26333a"), DARK))
-	out.add_theme_stylebox_override("fill", style(tint, tint))
+	out.add_theme_stylebox_override("background", FieldSkin.box(FieldSkin.GAUGE,2.0))
+	out.add_theme_stylebox_override("fill", FieldSkin.box(FieldSkin.FILL,2.0,tint.lerp(Color.WHITE,0.52)))
 	place(out, rect, target)
 	return out
 
 func page(name_key: String, caption: String) -> Panel:
 	var out := slab(Rect2(184,104,592,334))
+	out.add_theme_stylebox_override("panel", FieldSkin.box(FieldSkin.MENU,12.0))
 	label(Rect2(18,13,428,30), caption, 23, GOLD, out)
-	button(Rect2(476,9,100,42), "Close", "close_" + name_key, out)
+	var back := button(Rect2(466,9,110,42), "Close", "close_" + name_key, out)
+	back.icon = FieldSkin.crop(FieldSkin.BACK)
+	back.add_theme_constant_override("icon_max_width",18)
 	pages[name_key] = out
 	out.hide()
 	return out
@@ -116,16 +118,10 @@ func _ready() -> void:
 	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_theme.default_font_size = 16
 	ui.theme = ui_theme
-	slab(Rect2(12,10,419,79))
-	slab(Rect2(705,10,243,79))
-	slab(Rect2(326,393,308,60))
-	var plate := TextureRect.new()
-	plate.texture = load(ICON_ROOT+"nightfall-plate.svg")
-	plate.modulate = Color("#bfdbf4")
-	plate.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	place(plate,Rect2(326,393,308,60))
-	label(Rect2(28,19,181,18), "N I G H T F A L L", 14, GOLD)
+	slab(Rect2(12,10,419,79)).name = "CombatStatusPlate"
+	slab(Rect2(705,10,243,79)).name = "CombatThreatPlate"
+	slab(Rect2(326,395,308,58)).name = "CombatVitalsPlate"
+	label(Rect2(28,19,181,18), "N I G H T   S H I F T", 14, GOLD)
 	readout.wave = label(Rect2(26,41,205,28), "", 22)
 	readout.phase = label(Rect2(224,21,205,24), "", 17, GOLD)
 	readout.threat = label(Rect2(224,48,220,22), "", 14, SOFT)
@@ -139,8 +135,8 @@ func _ready() -> void:
 	readout.right_two = label(Rect2(716,47,221,21),"",14,SOFT)
 	readout.weather = label(Rect2(710,92,241,22),"",14,GOLD)
 	readout.notice = label(Rect2(24,91,650,23), "", 15, GOLD)
-	slab(Rect2(12,450,936,80))
-	readout.loadout = label(Rect2(25,456,686,21), "", 14, SOFT)
+	slab(Rect2(16,453,430,24))
+	readout.loadout = label(Rect2(25,454,412,21), "", 12, SOFT)
 	button(Rect2(24,480,134,42), "Patrol post", "patrol")
 	button(Rect2(166,480,142,42), "Medkit · 15", "heal")
 	button(Rect2(316,480,148,42), "Repair · 20", "repair")
@@ -201,7 +197,7 @@ func _ready() -> void:
 	restore = Button.new()
 	restore.text = "‹  Show HUD"
 	restore.custom_minimum_size = Vector2(125,45)
-	restore.add_theme_stylebox_override("normal", style(DARK, EDGE))
+	FieldSkin.buttons(restore,false)
 	restore.pressed.connect(func(): command.emit("cinema"))
 	place(restore, Rect2(821,12,125,45), self)
 	restore.hide()
@@ -223,7 +219,7 @@ func _build_turret_console() -> void:
 	button(Rect2(17,277,200,40),"Upgrade turret","turret_upgrade",page_root)
 	button(Rect2(228,277,140,40),"Finishes","tower_finishes",page_root)
 	tower_cap = label(Rect2(382,277,173,21),"",12,GOLD,page_root)
-	label(Rect2(382,300,190,17),"Invulnerable mounts",11,SOFT,page_root)
+	tower_mount_note = label(Rect2(382,300,190,17),"Invulnerable mounts",11,SOFT,page_root)
 	label(Rect2(228,317,343,14),"Turret models: vinish.dev · CC BY 4.0",10,SOFT,page_root)
 	tower_quote = label(Rect2(18,277,234,38),"",14,GOLD,page_root)
 	tower_quote.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -287,6 +283,7 @@ func _sync_turret_console(data: Dictionary) -> void:
 	upgrade.visible = not showing_quote
 	tools.tower_finishes.visible = not showing_quote
 	tower_cap.visible = not showing_quote
+	tower_mount_note.visible = not showing_quote
 	tower_quote.visible = showing_quote
 	tools.tower_cancel.visible = showing_quote
 	tools.tower_confirm.visible = showing_quote
